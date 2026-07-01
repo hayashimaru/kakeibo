@@ -676,6 +676,30 @@
     .cal-stat { flex: 1; background: var(--bg); border-radius: 10px; padding: 10px 6px; text-align: center; }
     .cal-stat-label { font-size: 10px; color: var(--sub); margin-bottom: 3px; }
     .cal-stat-amount { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    /* ── Calendar navigation buttons ── */
+    .cal-nav-btn {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: var(--bg); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--sub); font-size: 11px; flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .cal-nav-btn:hover { background: var(--surface); color: var(--text); }
+    .cal-nav-btn:disabled { opacity: 0.3; cursor: default; pointer-events: none; }
+
+    /* ── Carryover card ── */
+    .carryover-card {
+      background: var(--surface); border: 2px solid #FF8C42;
+      border-radius: 14px; padding: 16px; margin-bottom: 14px;
+      box-shadow: 0 2px 12px rgba(255,140,66,0.15);
+    }
+    .carryover-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #FFF3E0; color: #FF8C42; padding: 3px 10px;
+      border-radius: 99px; font-size: 11px; font-weight: 700;
+      margin-bottom: 10px;
+    }
   </style>
 </head>
 <body>
@@ -794,7 +818,11 @@
 
       <!-- カレンダー -->
       <div class="calendar-card" id="calendarCard">
-        <div class="cal-title" id="calHeaderTitle"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <button class="cal-nav-btn" id="calPrevBtn" onclick="calNavigate(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+          <div class="cal-title" id="calHeaderTitle" style="margin-bottom:0"></div>
+          <button class="cal-nav-btn" id="calNextBtn" onclick="calNavigate(1)" disabled><i class="fa-solid fa-chevron-right"></i></button>
+        </div>
         <div class="cal-grid">
           <div class="cal-dow sun">日</div>
           <div class="cal-dow">月</div>
@@ -818,6 +846,30 @@
             <div class="cal-stat-label" id="calGfLabel">名前2の支出</div>
             <div class="cal-stat-amount" id="calGf">¥0</div>
           </div>
+        </div>
+      </div>
+
+      <!-- 前月持ち越し精算カード -->
+      <div id="carryoverCard" style="display:none">
+        <div class="carryover-card">
+          <div class="carryover-badge"><i class="fa-solid fa-clock-rotate-left"></i> 前月持ち越し</div>
+          <div class="settle-header" style="margin-bottom:10px">
+            <div class="settle-header-icon" style="background:#FFF3E0"><i class="fa-solid fa-scale-balanced" style="color:#FF8C42"></i></div>
+            <span class="settle-header-title" id="carryoverTitle">前月分の未精算</span>
+          </div>
+          <div class="settle-amounts">
+            <div class="settle-person">
+              <div class="settle-person-label" id="carryoverLabelBf">名前1が支払った</div>
+              <div class="settle-person-amount" id="carryoverBf">¥0</div>
+            </div>
+            <div class="settle-arrow">↔</div>
+            <div class="settle-person">
+              <div class="settle-person-label" id="carryoverLabelGf">名前2が支払った</div>
+              <div class="settle-person-amount" id="carryoverGf">¥0</div>
+            </div>
+          </div>
+          <div class="settle-message" id="carryoverMsg"></div>
+          <button class="btn-settle" style="margin-top:12px" onclick="doCarryoverSettle()">前月分を精算する</button>
         </div>
       </div>
 
@@ -1002,6 +1054,9 @@
         <div class="settle-result">
           <div class="settle-result-label">精算結果</div>
           <div class="settle-result-msg" id="archiveSettleMsg"></div>
+          <div id="archiveSettleWrap" style="display:none;margin-top:12px">
+            <button class="btn-settle" onclick="doArchiveSettle()">未精算分を精算する</button>
+          </div>
         </div>
         <div class="chart-card" id="archiveChartCard" style="display:none">
           <div class="chart-header">
@@ -1071,6 +1126,10 @@
     let NAMES = { bf: '彼氏', gf: '彼女' };
     let recurringExpenses = [];
     let settledThroughDay = 0;
+    let calViewYear = new Date().getFullYear();
+    let calViewMonth = new Date().getMonth(); // 0-indexed
+    let carryoverData = null;
+    let currentArchiveMonthKey = null;
     let isFixedMode = false, fixedFreq = 1;
     const EMOJI_LIST = ['🥗','🛍️','🏠','💕','✏️','🚗','🎮','💊','👗','📱','✈️','🎁','🍺','💡','🏋️','📚','🐶','🎵','🏷️','🍔','🎬','☕','🌸','🎂','⚡','🛒','🍜','🧴'];
 
@@ -1897,6 +1956,7 @@
        描画: ホーム
        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
     function renderHome() {
+      renderCarryoverCard();
       const r=real(), total=r.reduce((s,e)=>s+e.amount,0);
       animateVal(document.getElementById('homeTotal'), prevVals.total, total, 1000);
       prevVals.total = total;
@@ -1929,38 +1989,57 @@
     }
 
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-       描画: カレンダー
+       描画: カレンダー（月ナビゲーション対応）
        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-    function renderCalendar() {
+    async function renderCalendar() {
       const now = new Date();
-      const year = now.getFullYear(), month = now.getMonth(), today = now.getDate();
+      const curYear = now.getFullYear(), curMonth = now.getMonth();
+      const year = calViewYear, month = calViewMonth;
+      const isCurrentMonth = (year === curYear && month === curMonth);
+      const today = isCurrentMonth ? now.getDate() : -1;
+
       const firstDow = new Date(year, month, 1).getDay();
       const lastDate = new Date(year, month + 1, 0).getDate();
+      const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
 
       document.getElementById('calHeaderTitle').textContent = `${year}年${month + 1}月`;
+      document.getElementById('calNextBtn').disabled = isCurrentMonth;
 
-      const r = real();
-      // 通常支出のみ集計（固定費レコードは除く）
+      // データ取得: 当月はlive expenses、過去月はアーカイブから
+      let r;
+      if (isCurrentMonth) {
+        r = real();
+      } else {
+        try {
+          const snap = await db.doc(sRef(`archives/${monthStr}`)).get();
+          const data = snap.exists ? snap.data().expenses || [] : [];
+          r = data.filter(e => !e.isSettlement);
+        } catch (_) {
+          r = [];
+        }
+      }
+
       const byDate = {};
       r.filter(e => !e.isRecurring).forEach(e => { byDate[e.date] = (byDate[e.date] || 0) + e.amount; });
 
-      // 固定費: 実績レコードがある日はそこから、ない日は recurringExpenses から集計
-      // → レコード有無に関わらず紫の「固¥」マーカーを常に表示
-      const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
       const recurByDate = {};
       r.filter(e => e.isRecurring).forEach(e => {
         recurByDate[e.date] = (recurByDate[e.date] || 0) + e.amount;
       });
-      const recurRecordDates = new Set(Object.keys(recurByDate));
-      recurringExpenses.forEach(re => {
-        re.daysOfMonth.forEach(day => {
-          if (day > lastDate) return;
-          const ds = `${monthStr}-${String(day).padStart(2, '0')}`;
-          if (!recurRecordDates.has(ds)) {
-            recurByDate[ds] = (recurByDate[ds] || 0) + re.amount;
-          }
+
+      // 当月のみ: 未来の固定費予定を recurringExpenses 定義から投影
+      if (isCurrentMonth) {
+        const recurRecordDates = new Set(Object.keys(recurByDate));
+        recurringExpenses.forEach(re => {
+          re.daysOfMonth.forEach(day => {
+            if (day > lastDate) return;
+            const ds = `${monthStr}-${String(day).padStart(2, '0')}`;
+            if (!recurRecordDates.has(ds)) {
+              recurByDate[ds] = (recurByDate[ds] || 0) + re.amount;
+            }
+          });
         });
-      });
+      }
 
       let cells = '';
       for (let i = 0; i < firstDow; i++) cells += '<div class="cal-cell"></div>';
@@ -1984,6 +2063,20 @@
       document.getElementById('calTotal').textContent = fmt(total);
       document.getElementById('calBf').textContent    = fmt(bf);
       document.getElementById('calGf').textContent    = fmt(gf);
+    }
+
+    async function calNavigate(delta) {
+      const now = new Date();
+      calViewMonth += delta;
+      if (calViewMonth < 0)  { calViewMonth = 11; calViewYear--; }
+      if (calViewMonth > 11) { calViewMonth = 0;  calViewYear++; }
+      // 当月より先には進めない
+      const curYear = now.getFullYear(), curMonth = now.getMonth();
+      if (calViewYear > curYear || (calViewYear === curYear && calViewMonth > curMonth)) {
+        calViewYear = curYear; calViewMonth = curMonth;
+      }
+      document.getElementById('calNextBtn').disabled = (calViewYear === curYear && calViewMonth === curMonth);
+      await renderCalendar();
     }
 
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -2210,6 +2303,127 @@
     }
 
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+       前月持ち越し精算
+       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+    async function checkPrevMonthCarryover() {
+      try {
+        const snap = await db.collection(sRef('archives')).get();
+        const sorted = snap.docs.sort((a, b) => b.id.localeCompare(a.id));
+        for (const doc of sorted) {
+          const data = doc.data().expenses || [];
+          const unsettled = data.filter(e => !e.isSettlement && !e.settled);
+          if (unsettled.length > 0) {
+            const bf = unsettled.filter(e => e.payer === '彼氏').reduce((s,e) => s+e.amount, 0);
+            const gf = unsettled.filter(e => e.payer === '彼女').reduce((s,e) => s+e.amount, 0);
+            const diff = Math.abs(bf-gf), owe = Math.round(diff/2);
+            carryoverData = {
+              bf, gf, owe,
+              from: bf > gf ? '彼女' : '彼氏',
+              to:   bf > gf ? '彼氏' : '彼女',
+              even: diff === 0,
+              monthKey: doc.id,
+              expenses: unsettled
+            };
+            return;
+          }
+        }
+        carryoverData = null;
+      } catch (e) {
+        carryoverData = null;
+      }
+    }
+
+    function renderCarryoverCard() {
+      const card = document.getElementById('carryoverCard');
+      if (!carryoverData) { card.style.display = 'none'; return; }
+      card.style.display = '';
+      const [y, m] = carryoverData.monthKey.split('-');
+      document.getElementById('carryoverTitle').textContent      = `${+y}年${+m}月分の未精算`;
+      document.getElementById('carryoverLabelBf').textContent    = `${NAMES.bf}が支払った`;
+      document.getElementById('carryoverLabelGf').textContent    = `${NAMES.gf}が支払った`;
+      document.getElementById('carryoverBf').textContent         = fmt(carryoverData.bf);
+      document.getElementById('carryoverGf').textContent         = fmt(carryoverData.gf);
+      const msgEl = document.getElementById('carryoverMsg');
+      if (carryoverData.even) {
+        msgEl.textContent = `✅ ${NAMES.bf}と${NAMES.gf}の支払いは均等です`;
+        msgEl.className = 'settle-message even';
+      } else {
+        const fromName = carryoverData.from === '彼氏' ? NAMES.bf : NAMES.gf;
+        const toName   = carryoverData.to   === '彼氏' ? NAMES.bf : NAMES.gf;
+        msgEl.textContent = `${fromName} が ${toName} に ${fmt(carryoverData.owe)} 渡す`;
+        msgEl.className = 'settle-message';
+      }
+    }
+
+    async function _archiveSettle(monthKey, unsettledExpenses, animData) {
+      startSettleAnimation(animData);
+      try {
+        const snap = await db.doc(sRef(`archives/${monthKey}`)).get();
+        const data = snap.exists ? snap.data().expenses || [] : [];
+        const ids = new Set(unsettledExpenses.map(e => e.id));
+        const updated = data.map(e => ids.has(e.id) ? {...e, settled: true} : e);
+        const [y, m] = monthKey.split('-');
+        updated.push({
+          id: genId(),
+          date: todayLocal(),
+          category: '_settlement', amount: 0, payer: '_system',
+          memo: `${+y}年${+m}月分の精算`,
+          isSettlement: true,
+          settleData: {
+            bf: animData.bf, gf: animData.gf, owe: animData.owe,
+            from: animData.from, to: animData.to, even: animData.even,
+            bfName: NAMES.bf, gfName: NAMES.gf,
+            snapshot: unsettledExpenses.map(e => ({
+              id: e.id, date: e.date, category: e.category,
+              amount: e.amount, payer: e.payer, memo: e.memo || ''
+            }))
+          }
+        });
+        await db.doc(sRef(`archives/${monthKey}`)).update({ expenses: updated });
+        if (carryoverData && carryoverData.monthKey === monthKey) {
+          carryoverData = null;
+          renderCarryoverCard();
+        }
+        showToast('✅ 精算完了しました');
+      } catch (err) {
+        stopSettleAnimation();
+        showToast('エラーが発生しました');
+        console.error('archive settle error:', err);
+      }
+    }
+
+    async function doCarryoverSettle() {
+      if (!carryoverData) return;
+      const [y, m] = carryoverData.monthKey.split('-');
+      if (!confirm(`${+y}年${+m}月分の未精算を精算しますか？`)) return;
+      await _archiveSettle(carryoverData.monthKey, carryoverData.expenses, carryoverData);
+    }
+
+    async function doArchiveSettle() {
+      const monthKey = currentArchiveMonthKey;
+      if (!monthKey) return;
+      try {
+        const snap = await db.doc(sRef(`archives/${monthKey}`)).get();
+        const data = snap.exists ? snap.data().expenses || [] : [];
+        const unsettled = data.filter(e => !e.isSettlement && !e.settled);
+        if (!unsettled.length) { showToast('精算済みです'); return; }
+        const bf = unsettled.filter(e => e.payer === '彼氏').reduce((s,e) => s+e.amount, 0);
+        const gf = unsettled.filter(e => e.payer === '彼女').reduce((s,e) => s+e.amount, 0);
+        const diff = Math.abs(bf-gf), owe = Math.round(diff/2);
+        const from = bf > gf ? '彼女' : '彼氏';
+        const to   = bf > gf ? '彼氏' : '彼女';
+        const even = diff === 0;
+        const [y, m] = monthKey.split('-');
+        if (!confirm(`${+y}年${+m}月の未精算分を精算しますか？`)) return;
+        await _archiveSettle(monthKey, unsettled, { bf, gf, owe, from, to, even });
+        setTimeout(() => openArchiveMonth(monthKey), 500);
+      } catch (err) {
+        showToast('エラーが発生しました');
+        console.error('doArchiveSettle error:', err);
+      }
+    }
+
+    /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
        アーカイブ
        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
     function renderArchiveTab() { showArchiveList(); }
@@ -2265,6 +2479,7 @@
     }
 
     async function openArchiveMonth(monthKey) {
+      currentArchiveMonthKey = monthKey;
       document.getElementById('archiveListView').style.display  = 'none';
       document.getElementById('archiveDetailView').style.display = '';
 
@@ -2276,6 +2491,8 @@
         const data = snap.exists ? snap.data().expenses || [] : [];
 
         const r = data.filter(e => !e.isSettlement);
+        const unsettled = r.filter(e => !e.settled);
+        document.getElementById('archiveSettleWrap').style.display = unsettled.length > 0 ? '' : 'none';
         const total = r.reduce((s, e) => s + e.amount, 0);
         const bf    = r.filter(e => e.payer === '彼氏').reduce((s, e) => s + e.amount, 0);
         const gf    = r.filter(e => e.payer === '彼女').reduce((s, e) => s + e.amount, 0);
@@ -2408,6 +2625,9 @@
 
       // 月替わりアーカイブチェック（古い月のデータをアーカイブしてから固定費を生成する）
       await archiveCheck();
+
+      // 過去月に未精算が残っていないか確認（持ち越し精算カード用）
+      await checkPrevMonthCarryover();
 
       // 今月の固定費レコードが未作成なら自動生成（archiveCheck後、かつ recurringExpenses セット後に実行）
       await createCurrentMonthRecurring();
