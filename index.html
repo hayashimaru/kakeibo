@@ -4,23 +4,34 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
   <title>ふたりの家計簿</title>
+
+  <!-- ホーム画面に追加した際、ストレージ（ログイン状態）が正しく保持されるよう
+       「独立したWebアプリ」として明示する -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#5B8DEF">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="家計簿">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <style>
     :root {
-      --primary:  #4F6EF7;
-      --accent:   #FF6B6B;
-      --accent2:  #FF8FAB;
-      --yellow:   #FFD166;
+      --primary:  #5B8DEF;
+      --accent:   #FF8FAB;
+      --success:  #4CAF7D;
+      --danger:   #EF4444;
+      --warning:  #E8A33D;
       --bg:       #F5F0E8;
       --surface:  #FFFFFF;
       --text:     #1A1D2E;
       --sub:      #8B92A9;
-      --border:   #E8E0D0;
-      --shadow:   0 2px 12px rgba(26,29,46,0.07);
-      --shadow-lg:0 6px 24px rgba(26,29,46,0.11);
+      --border:   #E5E7EB;
+      --shadow:   0 1px 3px rgba(0,0,0,0.06);
       --tab-h:    64px;
       --hdr-h:    58px;
     }
@@ -40,23 +51,17 @@
       max-width: 480px; margin: 0 auto;
       height: var(--hdr-h); background: var(--surface);
       border-bottom: 1px solid var(--border);
-      display: flex; align-items: center; padding: 0 16px; z-index: 100;
-      box-shadow: 0 1px 0 var(--border);
+      display: flex; align-items: center; padding: 0 20px; z-index: 100;
     }
     .logo { display: flex; align-items: center; gap: 10px; }
     .logo-badge {
-      width: 36px; height: 36px; border-radius: 10px;
-      background: linear-gradient(135deg, #4F6EF7 0%, #FF8FAB 100%);
+      width: 34px; height: 34px; border-radius: 10px;
+      background: var(--primary);
       display: flex; align-items: center; justify-content: center;
-      color: white; font-size: 16px; flex-shrink: 0;
-      box-shadow: 0 3px 10px rgba(79,110,247,0.4);
+      color: white; font-size: 15px; flex-shrink: 0;
     }
     .logo-text { display: flex; flex-direction: column; line-height: 1.2; }
-    .logo-name {
-      font-size: 16px; font-weight: 700;
-      background: linear-gradient(90deg, #4F6EF7 20%, #FF8FAB 100%);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-    }
+    .logo-name { font-size: 15px; font-weight: 600; color: var(--text); }
     .logo-sub  { font-size: 10px; color: var(--sub); }
     .header-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
     .header-month { font-size: 13px; color: var(--sub); }
@@ -64,7 +69,7 @@
     /* ── Content / Tab bar ── */
     .content {
       margin-top: var(--hdr-h);
-      padding: 16px 16px calc(var(--tab-h) + env(safe-area-inset-bottom, 0px) + 16px);
+      padding: 20px 20px calc(var(--tab-h) + env(safe-area-inset-bottom, 0px) + 20px);
       min-height: calc(100vh - var(--hdr-h));
       overflow-y: auto; -webkit-overflow-scrolling: touch;
     }
@@ -73,9 +78,8 @@
       max-width: 480px; margin: 0 auto;
       height: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px));
       padding-bottom: env(safe-area-inset-bottom, 0px);
-      background: #FDFAF5; border-top: 1px solid #E8E0D0;
+      background: var(--surface); border-top: 1px solid var(--border);
       display: flex; z-index: 100;
-      box-shadow: 0 -1px 0 #E8E0D0;
     }
     .tab-item {
       flex: 1; display: flex; flex-direction: column;
@@ -85,8 +89,8 @@
       border: none; background: none; transition: color 0.2s;
       position: relative;
     }
-    .tab-item i { font-size: 20px; }
-    .tab-item.active { color: #FF8C42; }
+    .tab-item i { font-size: 19px; }
+    .tab-item.active { color: var(--primary); }
     @keyframes tabBounce {
       0%   { transform: translateY(0) scale(1); }
       30%  { transform: translateY(-6px) scale(1.15); }
@@ -96,7 +100,7 @@
     .tab-item.tab-bounce i { animation: tabBounce 0.32s cubic-bezier(0.34,1.56,0.64,1) forwards; }
     .tab-badge {
       position: absolute; top: 8px; right: calc(50% - 18px);
-      background: var(--accent); color: white; font-size: 9px; font-weight: 700;
+      background: var(--danger); color: white; font-size: 9px; font-weight: 600;
       min-width: 16px; height: 16px; border-radius: 99px;
       display: flex; align-items: center; justify-content: center; padding: 0 4px;
     }
@@ -109,64 +113,63 @@
       to   { opacity: 1; transform: translateY(0); }
     }
     .section-title {
-      font-size: 12px; font-weight: 700; color: var(--sub);
-      text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px;
+      font-size: 12px; font-weight: 600; color: var(--sub);
+      text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 12px;
     }
 
     /* ── Summary card ── */
     .summary-card {
-      background: #FF8C42; border-radius: 22px;
-      padding: 22px; color: white; margin-bottom: 14px;
-      box-shadow: 0 6px 24px rgba(255,140,66,0.35);
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      padding: 24px; color: var(--text); margin-bottom: 16px;
+      box-shadow: var(--shadow);
     }
-    .summary-card.archived { background: #64748B; box-shadow: 0 8px 24px rgba(100,116,139,0.3); }
-    .summary-label { font-size: 14px; opacity: 0.85; margin-bottom: 4px; }
+    .summary-label { font-size: 13px; color: var(--sub); margin-bottom: 6px; }
     .summary-total {
       font-size: 36px; font-weight: 700; font-variant-numeric: tabular-nums;
-      margin-bottom: 14px; letter-spacing: -0.02em;
+      margin-bottom: 16px; letter-spacing: -0.02em;
     }
     .summary-payers { display: flex; gap: 10px; }
-    .payer-chip { flex: 1; background: rgba(255,255,255,0.2); border-radius: 10px; padding: 10px 12px; }
-    .payer-chip-label  { font-size: 13px; opacity: 0.85; margin-bottom: 2px; }
-    .payer-chip-amount { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .payer-chip { flex: 1; background: var(--bg); border-radius: 12px; padding: 12px 14px; }
+    .payer-chip-label  { font-size: 12px; color: var(--sub); margin-bottom: 4px; }
+    .payer-chip-amount { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
     /* ── Settle card ── */
     .settle-card {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: 14px; padding: 16px; margin-bottom: 14px;
+      border-radius: 16px; padding: 18px; margin-bottom: 16px;
       box-shadow: var(--shadow);
     }
-    .settle-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .settle-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
     .settle-header-icon {
-      width: 30px; height: 30px; border-radius: 8px; background: #FFF3F0;
+      width: 30px; height: 30px; border-radius: 8px; background: var(--bg);
       display: flex; align-items: center; justify-content: center; color: var(--accent); font-size: 13px;
     }
-    .settle-header-title { font-size: 14px; font-weight: 700; }
-    .settle-amounts { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-    .settle-person { flex: 1; background: var(--bg); border-radius: 8px; padding: 10px; text-align: center; }
-    .settle-person-label  { font-size: 12px; color: var(--sub); margin-bottom: 2px; }
+    .settle-header-title { font-size: 14px; font-weight: 600; }
+    .settle-amounts { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .settle-person { flex: 1; background: var(--bg); border-radius: 10px; padding: 12px; text-align: center; }
+    .settle-person-label  { font-size: 12px; color: var(--sub); margin-bottom: 4px; }
     .settle-person-amount { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
     .settle-arrow { color: var(--sub); font-size: 16px; flex-shrink: 0; }
     .settle-message {
-      font-size: 14px; font-weight: 700; text-align: center;
-      padding: 12px; background: #FFF3F0; border-radius: 8px; margin-bottom: 12px; line-height: 1.5;
+      font-size: 14px; font-weight: 600; text-align: center;
+      padding: 12px; background: var(--bg); border-radius: 10px; margin-bottom: 14px; line-height: 1.5;
     }
-    .settle-message.even  { background: #F0FFF4; color: #276749; }
-    .settle-message.empty { background: var(--bg); color: var(--sub); font-weight: 400; font-size: 14px; }
+    .settle-message.even  { color: var(--success); }
+    .settle-message.empty { color: var(--sub); font-weight: 400; font-size: 14px; }
     .btn-settle {
-      width: 100%; padding: 14px; background: #FF8C42; color: white; border: none;
-      border-radius: 14px; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; font-weight: 700;
-      cursor: pointer; box-shadow: 0 4px 14px rgba(255,140,66,0.4);
+      width: 100%; padding: 14px; background: var(--primary); color: white; border: none;
+      border-radius: 14px; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; font-weight: 600;
+      cursor: pointer; box-shadow: var(--shadow);
     }
-    .btn-settle:disabled { background: #ECEEF5; color: var(--sub); cursor: default; }
+    .btn-settle:disabled { background: var(--border); color: var(--sub); cursor: default; box-shadow: none; }
 
     /* ── Settle card mini characters ── */
     .settle-chars-row {
       display: flex; justify-content: center; align-items: flex-end;
-      gap: 24px; padding: 14px 0 2px;
+      gap: 24px; padding: 16px 0 2px;
     }
     .sc-char { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-    .sc-char-name { font-size: 10px; font-weight: 700; color: var(--sub); }
+    .sc-char-name { font-size: 10px; font-weight: 600; color: var(--sub); }
     .sc-char svg  { width: 30px; height: 44px; display: block; }
 
     /* Arm / mouth animation helpers */
@@ -201,7 +204,7 @@
     }
     .cel-chars { display: flex; gap: 44px; align-items: flex-end; }
     .cel-char  { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-    .cel-char-name { font-size: 13px; font-weight: 700; color: var(--sub); }
+    .cel-char-name { font-size: 13px; font-weight: 600; color: var(--sub); }
     .cel-char svg  { width: 76px; height: 108px; }
     @keyframes celBounce {
       0%, 100% { transform: translateY(0); }
@@ -214,100 +217,102 @@
       color: var(--text); letter-spacing: -0.03em;
       transition: color 0.4s, transform 0.5s cubic-bezier(0.34,1.56,0.64,1);
     }
-    .cel-amount.cel-zero { color: #5CC87C; transform: scale(1.18); }
+    .cel-amount.cel-zero { color: var(--success); transform: scale(1.18); }
     .cel-msg {
-      font-size: 16px; font-weight: 700; color: var(--text); line-height: 1.7;
+      font-size: 16px; font-weight: 600; color: var(--text); line-height: 1.7;
       opacity: 0; transform: translateY(10px);
       transition: opacity 0.5s ease, transform 0.5s ease;
     }
     .cel-msg.cel-show { opacity: 1; transform: translateY(0); }
 
     /* ── Settle result (archive read-only) ── */
-    .settle-result { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 14px; box-shadow: var(--shadow); }
-    .settle-result-label { font-size: 12px; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
-    .settle-result-msg       { font-size: 16px; font-weight: 700; }
-    .settle-result-msg.even  { color: #276749; }
+    .settle-result { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow); }
+    .settle-result-label { font-size: 12px; font-weight: 600; color: var(--sub); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+    .settle-result-msg       { font-size: 16px; font-weight: 600; }
+    .settle-result-msg.even  { color: var(--success); }
     .settle-result-msg.empty { color: var(--sub); font-weight: 400; font-size: 14px; }
 
     /* ── Chart card ── */
-    .chart-card { background: var(--surface); border-radius: 14px; border: 1px solid var(--border); padding: 14px; margin-bottom: 14px; overflow: hidden; box-shadow: var(--shadow); }
-    .chart-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-    .chart-title  { font-size: 14px; font-weight: 700; }
+    .chart-card { background: var(--surface); border-radius: 16px; border: 1px solid var(--border); padding: 16px; margin-bottom: 16px; overflow: hidden; box-shadow: var(--shadow); }
+    .chart-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .chart-title  { font-size: 14px; font-weight: 600; }
     .chart-tabs   { display: flex; gap: 3px; background: var(--bg); border-radius: 8px; padding: 3px; }
     .chart-tab {
       display: flex; align-items: center; gap: 5px; padding: 5px 11px;
       border: none; border-radius: 6px; font-family: 'Noto Sans JP', sans-serif;
-      font-size: 12px; font-weight: 700; cursor: pointer; background: none; color: var(--sub); transition: all 0.15s;
+      font-size: 12px; font-weight: 600; cursor: pointer; background: none; color: var(--sub); transition: all 0.15s;
     }
-    .chart-tab.active { background: var(--surface); color: var(--primary); box-shadow: 0 1px 5px rgba(0,0,0,0.1); }
+    .chart-tab.active { background: var(--surface); color: var(--primary); box-shadow: var(--shadow); }
 
     /* ── Swipe-to-delete wrapper ── */
     .swipe-wrap {
       position: relative; overflow: hidden;
-      border-radius: 18px; margin-bottom: 10px;
+      border-radius: 16px; margin-bottom: 12px;
     }
     .swipe-del-bg {
       position: absolute; right: 0; top: 0; bottom: 0; width: 78px;
-      background: #EF4444; border-radius: 0 18px 18px 0;
+      background: var(--danger); border-radius: 0 16px 16px 0;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       color: white; gap: 3px; cursor: pointer;
     }
     .swipe-del-bg i    { font-size: 18px; }
-    .swipe-del-bg span { font-size: 11px; font-weight: 700; }
+    .swipe-del-bg span { font-size: 11px; font-weight: 600; }
     .swipe-slide {
-      position: relative; z-index: 1; border-radius: 18px;
+      position: relative; z-index: 1; border-radius: 16px;
       transition: transform 0.28s cubic-bezier(0.25, 0.46, 0.45, 0.94);
       will-change: transform;
     }
 
-    /* ── Expense card ── */
-    .expense-card {
-      background: var(--surface); border-radius: 18px;
-      border: 1px solid var(--border); border-left-width: 4px;
-      overflow: hidden; display: flex;
-      box-shadow: 0 1px 6px rgba(26,29,46,0.06);
-      animation: cardIn 0.3s ease-out;
-    }
-    .swipe-wrap .expense-card { border-radius: 18px; }
-    .standalone-card { margin-bottom: 10px; }
+    .standalone-card { margin-bottom: 12px; }
     @keyframes cardIn {
       from { opacity: 0; transform: translateY(16px); }
       to   { opacity: 1; transform: translateY(0); }
     }
-    .card-date-badge {
-      width: 52px; flex-shrink: 0;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 10px 4px; gap: 0;
-    }
-    .card-date-month { font-size: 10px; font-weight: 700; opacity: 0.75; }
-    .card-date-day   { font-size: 24px; font-weight: 700; line-height: 1.1; }
-    .card-body { flex: 1; padding: 10px 12px; min-width: 0; }
-    .card-top  { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
-    .card-icon {
-      width: 26px; height: 26px; border-radius: 6px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 12px; color: white; flex-shrink: 0;
-    }
-    .card-cat-name { font-size: 14px; font-weight: 700; }
-    .card-memo { font-size: 13px; color: var(--sub); margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .card-bottom { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
-    .card-badge  { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--bg); color: var(--sub); border: 1px solid var(--border); }
-    .card-badge.recurring { background: #EDE9FE; color: #7C3AED; border-color: #DDD6FE; }
-    .card-amount { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
     .card-del {
       padding: 8px 12px; background: none; border: none; color: #D1D5DB;
       cursor: pointer; font-size: 14px; align-self: center; flex-shrink: 0;
       transition: color 0.15s, opacity 0.2s; opacity: 0;
     }
     @media (hover: hover) { .swipe-slide:hover .card-del { opacity: 1; } }
-    .card-del:hover { color: #EF4444; }
+    .card-del:hover { color: var(--danger); }
+
+    /* ── Expense row card（ホーム・一覧・アーカイブ共通） ── */
+    .list-date-header {
+      font-size: 12px; font-weight: 600; color: var(--sub);
+      margin: 20px 0 10px;
+    }
+    #listContainer .list-date-header:first-child { margin-top: 0; }
+    .list-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 16px; box-shadow: var(--shadow);
+      animation: cardIn 0.3s ease-out;
+    }
+    .list-card-icon {
+      width: 40px; height: 40px; border-radius: 50%; background: var(--bg);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    .list-card-body { flex: 1; min-width: 0; }
+    .list-card-title {
+      font-size: 15px; font-weight: 700; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .list-card-sub {
+      font-size: 12px; color: var(--sub); margin-top: 2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .list-card-amount {
+      font-size: 16px; font-weight: 700; color: var(--text);
+      font-variant-numeric: tabular-nums; flex-shrink: 0;
+    }
 
     /* ── Settlement log row ── */
     .settle-log {
       display: flex; align-items: center; gap: 8px;
-      padding: 6px 12px; background: var(--bg);
+      padding: 8px 14px; background: var(--bg);
       border-left: 2px dotted var(--border);
-      margin-bottom: 3px;
+      margin-bottom: 4px;
     }
     .settle-log-tappable { cursor: pointer; transition: background 0.15s; }
     .settle-log-tappable:hover { background: var(--surface); }
@@ -316,14 +321,14 @@
     .settle-log-date  { font-size: 11px; color: var(--sub); flex-shrink: 0; opacity: 0.6; }
 
     /* ── Empty state ── */
-    .empty { text-align: center; padding: 52px 20px; color: var(--sub); }
-    .empty i { font-size: 44px; opacity: 0.2; display: block; margin-bottom: 12px; }
+    .empty { text-align: center; padding: 56px 20px; color: var(--sub); }
+    .empty i { font-size: 40px; opacity: 0.15; display: block; margin-bottom: 14px; }
     .empty p { font-size: 14px; line-height: 1.7; }
 
     /* ── Add form ── */
-    .form-card { background: var(--surface); border-radius: 14px; padding: 20px; border: 1px solid var(--border); box-shadow: var(--shadow); }
-    .form-group { margin-bottom: 18px; }
-    .form-label { display: block; font-size: 12px; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+    .form-card { background: var(--surface); border-radius: 16px; padding: 22px; border: 1px solid var(--border); box-shadow: var(--shadow); }
+    .form-group { margin-bottom: 20px; }
+    .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--sub); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
     .form-label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
     .form-label-row .form-label { margin-bottom: 0; }
     .form-input {
@@ -337,7 +342,7 @@
     /* ── Category edit button ── */
     .btn-cat-edit {
       width: 24px; height: 24px; border-radius: 6px;
-      border: 1.5px solid var(--border); background: var(--bg);
+      border: 1px solid var(--border); background: var(--bg);
       display: flex; align-items: center; justify-content: center;
       cursor: pointer; color: var(--sub); font-size: 11px; flex-shrink: 0;
       transition: all 0.15s;
@@ -346,22 +351,21 @@
     .btn-cat-edit:active { transform: scale(0.92); }
 
     /* ── Category grid ── */
-    .cat-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .cat-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
     .cat-btn {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 10px 4px; gap: 4px;
-      border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 4px; gap: 4px;
+      border: 1px solid var(--border); border-radius: 12px;
       background: var(--bg); cursor: pointer; transition: all 0.15s;
       font-family: 'Noto Sans JP', sans-serif;
       position: relative; overflow: hidden;
     }
     .cat-btn:active { transform: scale(0.96); }
     .cat-btn-icon { font-size: 22px; line-height: 1; }
-    .cat-btn-name { font-size: 11px; font-weight: 700; color: var(--sub); transition: color 0.15s; }
+    .cat-btn-name { font-size: 11px; font-weight: 600; color: var(--sub); transition: color 0.15s; }
     .cat-btn.active {
       border-color: var(--cat-c);
       background: color-mix(in srgb, var(--cat-c) 10%, white);
-      transform: scale(1.05);
     }
     .cat-btn.active .cat-btn-name { color: var(--cat-c); }
 
@@ -374,61 +378,60 @@
     .color-swatch.active { border-color: var(--text); transform: scale(1.2); }
     .emoji-picker-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
     .emoji-btn {
-      aspect-ratio: 1; border: 2px solid var(--border); border-radius: 8px;
+      aspect-ratio: 1; border: 1px solid var(--border); border-radius: 8px;
       background: var(--bg); font-size: 16px; cursor: pointer; display: flex;
       align-items: center; justify-content: center; transition: all 0.15s; padding: 0;
     }
-    .emoji-btn.active { border-color: var(--primary); background: #EEF2FF; }
+    .emoji-btn.active { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, white); }
     .emoji-btn:active { transform: scale(0.9); }
 
     /* ── Payer toggle ── */
     .payer-toggle { display: flex; gap: 8px; }
     .payer-btn {
       flex: 1; padding: 13px; border: 1px solid var(--border); border-radius: 10px;
-      font-family: 'Noto Sans JP', sans-serif; font-size: 14px; font-weight: 700;
+      font-family: 'Noto Sans JP', sans-serif; font-size: 14px; font-weight: 600;
       cursor: pointer; background: var(--bg); color: var(--sub); transition: all 0.15s;
     }
     .payer-btn:active { transform: scale(0.97); }
-    .payer-btn.active { border-color: var(--primary); background: #EEF2FF; color: var(--primary); }
+    .payer-btn.active { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, white); color: var(--primary); }
 
     /* ── Submit button ── */
     .btn-submit {
       width: 100%; padding: 16px; background: var(--primary); color: white; border: none;
-      border-radius: 14px; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; font-weight: 700;
+      border-radius: 14px; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; font-weight: 600;
       cursor: pointer; transition: background 0.2s, transform 0.1s; margin-top: 4px;
-      box-shadow: 0 4px 14px rgba(79,110,247,0.35);
+      box-shadow: var(--shadow);
     }
     .btn-submit:active  { transform: scale(0.97); }
-    .btn-submit.success { background: #7BC47F; box-shadow: 0 4px 14px rgba(123,196,127,0.4); animation: btnBounce 0.35s ease; }
+    .btn-submit.success { background: var(--success); animation: btnBounce 0.35s ease; }
     @keyframes btnBounce { 0%{transform:scale(1)} 35%{transform:scale(1.04)} 100%{transform:scale(1)} }
 
     /* ── List filter ── */
-    .filter-bar { display: flex; gap: 8px; margin-bottom: 14px; }
+    .filter-bar { display: flex; gap: 8px; margin-bottom: 16px; }
     .filter-sel {
-      flex: 1; padding: 10px 10px; border: 1.5px solid var(--border); border-radius: 10px;
+      flex: 1; padding: 10px 10px; border: 1px solid var(--border); border-radius: 10px;
       font-family: 'Noto Sans JP', sans-serif; font-size: 13px;
       background: var(--surface); color: var(--text); outline: none; cursor: pointer; appearance: none;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%236B7280' d='M5 6 0 0h10z'/%3E%3C/svg%3E");
       background-repeat: no-repeat; background-position: right 10px center; padding-right: 26px;
-      box-shadow: var(--shadow);
     }
 
     /* ── Archive list ── */
     .archive-month-card {
-      background: var(--surface); border-radius: 14px; border: 1px solid var(--border);
-      padding: 14px 16px; margin-bottom: 10px; display: flex; align-items: center; gap: 12px;
+      background: var(--surface); border-radius: 16px; border: 1px solid var(--border);
+      padding: 14px 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 12px;
       cursor: pointer; transition: all 0.15s; animation: cardIn 0.3s ease-out;
       box-shadow: var(--shadow);
     }
     .archive-month-card:active { transform: scale(0.98); background: var(--bg); }
     .archive-month-icon {
       width: 44px; height: 44px; border-radius: 12px;
-      background: linear-gradient(135deg, #64748B, #94A3B8);
+      background: var(--sub);
       display: flex; align-items: center; justify-content: center;
       color: white; font-size: 17px; flex-shrink: 0;
     }
     .archive-month-left  { flex: 1; min-width: 0; }
-    .archive-month-title { font-size: 14px; font-weight: 700; margin-bottom: 3px; }
+    .archive-month-title { font-size: 14px; font-weight: 600; margin-bottom: 3px; }
     .archive-month-sub   { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .archive-month-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .archive-month-total { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -440,11 +443,11 @@
       background: var(--surface); border: 1px solid var(--border);
       display: flex; align-items: center; justify-content: center;
       cursor: pointer; color: var(--text); font-size: 13px; flex-shrink: 0;
-      box-shadow: var(--shadow); transition: all 0.15s;
+      transition: all 0.15s;
     }
     .btn-back:active { background: var(--bg); transform: scale(0.95); }
-    .archive-detail-title { font-size: 18px; font-weight: 700; flex: 1; }
-    .readonly-badge { font-size: 11px; padding: 3px 9px; border-radius: 99px; background: #FFF3CD; color: #856404; border: 1px solid #FFE69C; flex-shrink: 0; }
+    .archive-detail-title { font-size: 18px; font-weight: 600; flex: 1; }
+    .readonly-badge { font-size: 11px; padding: 3px 9px; border-radius: 99px; background: color-mix(in srgb, var(--warning) 20%, white); color: #8A6116; flex-shrink: 0; }
 
     /* ── Manual archive ── */
     .btn-manual-archive {
@@ -456,7 +459,7 @@
     /* ── Category modal ── */
     .modal-overlay {
       position: fixed; inset: 0; z-index: 300;
-      background: rgba(0,0,0,0.5); backdrop-filter: blur(4px);
+      background: rgba(0,0,0,0.4); backdrop-filter: blur(4px);
       display: none; align-items: flex-end;
     }
     .modal-overlay.open { display: flex; animation: modalFadeIn 0.22s ease; }
@@ -470,7 +473,7 @@
     }
     @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
     .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-    .modal-title  { font-size: 16px; font-weight: 700; }
+    .modal-title  { font-size: 16px; font-weight: 600; }
     .modal-close  {
       width: 30px; height: 30px; border-radius: 50%;
       border: none; background: var(--bg); color: var(--sub);
@@ -480,23 +483,23 @@
     .modal-close:hover { background: var(--border); }
     .modal-cat-item {
       display: flex; align-items: center; gap: 10px;
-      padding: 11px 0; border-bottom: 1px solid var(--border);
+      padding: 12px 0; border-bottom: 1px solid var(--border);
     }
     .modal-cat-item:last-child { border-bottom: none; }
     .modal-cat-dot  { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
     .modal-cat-name { flex: 1; font-size: 14px; }
     .modal-cat-del  {
       width: 30px; height: 30px; border-radius: 8px; border: none;
-      background: #FEE2E2; color: #EF4444;
+      background: color-mix(in srgb, var(--danger) 12%, white); color: var(--danger);
       display: flex; align-items: center; justify-content: center;
       cursor: pointer; font-size: 13px; flex-shrink: 0; transition: background 0.15s;
     }
-    .modal-cat-del:hover { background: #FECACA; }
+    .modal-cat-del:hover { background: color-mix(in srgb, var(--danger) 22%, white); }
     .modal-add-row { display: flex; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
     .btn-modal-add {
       padding: 13px 16px; background: var(--primary); color: white; border: none;
-      border-radius: 12px; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; font-weight: 700;
-      cursor: pointer; white-space: nowrap; box-shadow: 0 4px 12px rgba(79,110,247,0.3); flex-shrink: 0;
+      border-radius: 12px; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; font-weight: 600;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
     }
     .btn-modal-add:active { transform: scale(0.97); }
 
@@ -505,11 +508,11 @@
       position: fixed; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px) + 14px); left: 50%;
       transform: translateX(-50%) translateY(16px);
       background: rgba(26,26,46,0.92); color: white; padding: 11px 22px; border-radius: 99px;
-      font-size: 13px; font-weight: 700; white-space: nowrap; opacity: 0; backdrop-filter: blur(8px);
+      font-size: 13px; font-weight: 600; white-space: nowrap; opacity: 0; backdrop-filter: blur(8px);
       transition: all 0.3s ease; z-index: 400; pointer-events: none;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-    .toast.coral { background: rgba(255,127,107,0.96); }
+    .toast.coral { background: rgba(255,143,171,0.96); }
 
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
        ログイン画面
@@ -525,48 +528,43 @@
       width: 100%; max-width: 360px;
       background: var(--surface); border-radius: 24px;
       padding: 32px 24px;
-      box-shadow: var(--shadow-lg);
+      box-shadow: var(--shadow);
       border: 1px solid var(--border);
     }
     .login-logo-wrap {
       display: flex; flex-direction: column; align-items: center;
-      gap: 10px; margin-bottom: 28px;
+      gap: 12px; margin-bottom: 28px;
     }
     .login-logo-badge {
-      width: 56px; height: 56px; border-radius: 16px;
-      background: linear-gradient(135deg, #4F6EF7, #FF8FAB);
+      width: 52px; height: 52px; border-radius: 15px;
+      background: var(--primary);
       display: flex; align-items: center; justify-content: center;
-      color: white; font-size: 24px;
-      box-shadow: 0 4px 16px rgba(79,110,247,0.4);
+      color: white; font-size: 22px;
     }
-    .login-app-name {
-      font-size: 20px; font-weight: 700;
-      background: linear-gradient(90deg, #4F6EF7 20%, #FF8FAB 100%);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-    }
+    .login-app-name { font-size: 18px; font-weight: 600; color: var(--text); }
     .login-subtitle { font-size: 12px; color: var(--sub); }
     .login-group { margin-bottom: 14px; }
     .login-label {
-      display: block; font-size: 11px; font-weight: 700; color: var(--sub);
+      display: block; font-size: 11px; font-weight: 600; color: var(--sub);
       text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 7px;
     }
     .login-input {
-      width: 100%; padding: 13px 14px; border: 1.5px solid var(--border); border-radius: 12px;
+      width: 100%; padding: 13px 14px; border: 1px solid var(--border); border-radius: 12px;
       font-family: 'Noto Sans JP', sans-serif; font-size: 15px; color: var(--text);
       background: var(--bg); outline: none; -webkit-appearance: none;
       transition: border-color 0.2s, background 0.2s;
     }
     .login-input:focus { border-color: var(--primary); background: white; }
     .login-error {
-      font-size: 12px; color: #EF4444; padding: 9px 12px;
-      background: #FEF2F2; border-radius: 8px; margin-bottom: 12px;
+      font-size: 12px; color: var(--danger); padding: 9px 12px;
+      background: color-mix(in srgb, var(--danger) 8%, white); border-radius: 8px; margin-bottom: 12px;
       display: none; line-height: 1.5;
     }
     .login-error.show { display: block; }
     .btn-login {
       width: 100%; padding: 15px; background: var(--primary); color: white; border: none;
-      border-radius: 14px; font-family: 'Noto Sans JP', sans-serif; font-size: 15px; font-weight: 700;
-      cursor: pointer; box-shadow: 0 4px 14px rgba(79,110,247,0.4);
+      border-radius: 14px; font-family: 'Noto Sans JP', sans-serif; font-size: 15px; font-weight: 600;
+      cursor: pointer; box-shadow: var(--shadow);
       transition: opacity 0.2s, transform 0.1s; margin-top: 4px;
     }
     .btn-login:disabled { opacity: 0.6; cursor: not-allowed; }
@@ -582,9 +580,9 @@
       width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
       background: #D1D5DB; transition: background 0.4s;
     }
-    .sync-dot.online  { background: #34D399; animation: syncPulse 2.5s infinite; }
-    .sync-dot.offline { background: #FBBF24; }
-    .sync-dot.error   { background: #EF4444; }
+    .sync-dot.online  { background: var(--success); animation: syncPulse 2.5s infinite; }
+    .sync-dot.offline { background: var(--warning); }
+    .sync-dot.error   { background: var(--danger); }
     @keyframes syncPulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
 
     /* ── ログアウトボタン ── */
@@ -595,7 +593,7 @@
       cursor: pointer; color: var(--sub); font-size: 12px;
       transition: all 0.15s; flex-shrink: 0;
     }
-    .btn-logout:hover { color: #EF4444; border-color: #FECACA; background: #FEF2F2; }
+    .btn-logout:hover { color: var(--danger); border-color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, white); }
 
     /* ── Settings button ── */
     .btn-settings {
@@ -605,72 +603,71 @@
       cursor: pointer; color: var(--sub); font-size: 12px;
       transition: all 0.15s; flex-shrink: 0;
     }
-    .btn-settings:hover { color: var(--primary); border-color: var(--primary); background: #EEF3FD; }
+    .btn-settings:hover { color: var(--primary); border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, white); }
 
     /* ── Fixed expense (固定費) ── */
     .btn-fixed-toggle {
       width: 100%; padding: 13px; background: var(--bg);
-      border: 1.5px dashed var(--border); border-radius: 12px;
+      border: 1px dashed var(--border); border-radius: 12px;
       font-family: 'Noto Sans JP', sans-serif; font-size: 14px;
       color: var(--sub); cursor: pointer; transition: all 0.15s;
       display: flex; align-items: center; justify-content: center; gap: 8px;
     }
-    .btn-fixed-toggle.active { background: #EEF3FD; border-color: var(--primary); color: var(--primary); border-style: solid; }
-    .fixed-section { background: var(--bg); border-radius: 12px; padding: 14px; margin-bottom: 18px; border: 1px solid var(--border); }
-    .freq-selector { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+    .btn-fixed-toggle.active { background: color-mix(in srgb, var(--primary) 8%, white); border-color: var(--primary); color: var(--primary); border-style: solid; }
+    .fixed-section { background: var(--bg); border-radius: 12px; padding: 16px; margin-bottom: 20px; border: 1px solid var(--border); }
+    .freq-selector { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
     .freq-btn {
-      width: 36px; height: 36px; border-radius: 10px; border: 1.5px solid var(--border);
+      width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border);
       background: var(--surface); font-size: 18px; cursor: pointer; color: var(--text);
       display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s;
     }
     .freq-btn:active { background: var(--border); }
-    .freq-display { font-size: 24px; font-weight: 700; min-width: 30px; text-align: center; color: var(--primary); }
+    .freq-display { font-size: 22px; font-weight: 700; min-width: 30px; text-align: center; color: var(--primary); }
     .recurring-section { margin-top: 20px; }
     .recurring-item {
       background: var(--surface); border-radius: 12px; border: 1px solid var(--border);
       padding: 12px 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 10px;
-      box-shadow: var(--shadow);
     }
 
     /* ── Calendar ── */
     .calendar-card {
       background: var(--surface); border-radius: 16px; border: 1px solid var(--border);
-      padding: 14px; margin-bottom: 14px; box-shadow: var(--shadow);
+      padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow);
     }
     .cal-title {
-      font-size: 14px; font-weight: 700; text-align: center;
-      margin-bottom: 10px; color: var(--text);
+      font-size: 14px; font-weight: 600; text-align: center;
+      margin-bottom: 12px; color: var(--text);
     }
     .cal-grid {
       display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px;
     }
     .cal-dow {
-      text-align: center; font-size: 10px; font-weight: 700;
+      text-align: center; font-size: 10px; font-weight: 600;
       color: var(--sub); padding: 3px 0 5px;
     }
-    .cal-dow.sun { color: #EF4444; }
+    .cal-dow.sun { color: var(--danger); }
     .cal-dow.sat { color: var(--primary); }
     .cal-cell {
       display: flex; flex-direction: column; align-items: center;
       padding: 3px 1px; border-radius: 6px; min-height: 38px;
     }
     .cal-day-num {
-      font-size: 11px; font-weight: 700; color: var(--text); line-height: 1;
+      font-size: 11px; font-weight: 600; color: var(--text); line-height: 1;
       width: 18px; height: 18px; display: flex; align-items: center; justify-content: center;
       border-radius: 50%;
     }
-    .cal-day-num.sun { color: #EF4444; }
+    .cal-day-num.sun { color: var(--danger); }
     .cal-day-num.sat { color: var(--primary); }
     .cal-cell.today .cal-day-num {
       background: var(--primary); color: white !important;
     }
     .cal-day-amount {
-      font-size: 8px; font-weight: 700; color: var(--accent);
+      font-size: 8px; font-weight: 600; color: var(--accent);
       font-variant-numeric: tabular-nums; text-align: center;
       line-height: 1.3; margin-top: 2px; word-break: break-all;
     }
     .cal-footer {
-      display: flex; gap: 8px; margin-top: 12px; padding-top: 12px;
+      display: flex; gap: 8px; margin-top: 14px; padding-top: 14px;
       border-top: 1px solid var(--border);
     }
     .cal-stat { flex: 1; background: var(--bg); border-radius: 10px; padding: 10px 6px; text-align: center; }
@@ -690,15 +687,14 @@
 
     /* ── Carryover card ── */
     .carryover-card {
-      background: var(--surface); border: 2px solid #FF8C42;
-      border-radius: 14px; padding: 16px; margin-bottom: 14px;
-      box-shadow: 0 2px 12px rgba(255,140,66,0.15);
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; margin-bottom: 16px;
+      box-shadow: var(--shadow);
     }
     .carryover-badge {
       display: inline-flex; align-items: center; gap: 5px;
-      background: #FFF3E0; color: #FF8C42; padding: 3px 10px;
-      border-radius: 99px; font-size: 11px; font-weight: 700;
-      margin-bottom: 10px;
+      color: var(--accent); font-size: 11px; font-weight: 600;
+      margin-bottom: 12px;
     }
   </style>
 </head>
@@ -854,7 +850,7 @@
         <div class="carryover-card">
           <div class="carryover-badge"><i class="fa-solid fa-clock-rotate-left"></i> 前月持ち越し</div>
           <div class="settle-header" style="margin-bottom:10px">
-            <div class="settle-header-icon" style="background:#FFF3E0"><i class="fa-solid fa-scale-balanced" style="color:#FF8C42"></i></div>
+            <div class="settle-header-icon"><i class="fa-solid fa-scale-balanced"></i></div>
             <span class="settle-header-title" id="carryoverTitle">前月分の未精算</span>
           </div>
           <div class="settle-amounts">
@@ -1140,6 +1136,8 @@
       firebase.initializeApp(window.FIREBASE_CONFIG);
       db   = firebase.firestore();
       auth = firebase.auth();
+      // ログイン状態を端末に保存し、再訪問時は自動ログインする
+      auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
       // オフライン永続化（複数タブ対応）
       db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
     }
@@ -1525,6 +1523,12 @@
        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
     function fmt(n)     { return '¥'+n.toLocaleString('ja-JP'); }
     function fmtDate(s) { const[,m,d]=s.split('-'); return `${+m}/${+d}`; }
+    const DOW_JP = ['日','月','火','水','木','金','土'];
+    function fmtDateHeader(s) {
+      const [y,m,d] = s.split('-').map(Number);
+      const dow = new Date(y, m-1, d).getDay();
+      return `${m}月${d}日（${DOW_JP[dow]}）`;
+    }
     function fmtCalAmt(n) { return n>=10000?(n/10000).toFixed(1).replace('.0','')+'万':n.toLocaleString('ja-JP'); }
     function todayLocal() { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
     function esc(s)     { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -1809,33 +1813,22 @@
     }
 
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-       カードHTML生成
+       カードHTML生成（ホーム・一覧・アーカイブ共通）
        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-    function cardHTML(exp, mode) {
+
+    /* mode: 'swipe'（一覧タブ、スワイプ削除あり） / 'readonly'（ホーム最近の支出・アーカイブ） */
+    function listCardHTML(exp, mode='swipe') {
       const c = CAT[exp.category]||{color:'#999',icon:'fa-circle'};
       const payerName = exp.payer==='彼氏' ? NAMES.bf : exp.payer==='彼女' ? NAMES.gf : esc(exp.payer);
-      const [, m, d] = exp.date.split('-');
-      const isBf = exp.payer === '彼氏';
-      const borderColor = isBf ? '#4F6EF7' : '#FF8FAB';
-      const badgeBg    = isBf ? '#EEF2FF' : '#FDF0F6';
-      const badgeColor = isBf ? '#3B5AC6' : '#C2547E';
-      const inner = `<div class="expense-card${mode==='readonly'?' standalone-card':''}" id="card-${exp.id}" style="border-left-color:${borderColor}">
-        <div class="card-date-badge" style="background:${badgeBg};color:${badgeColor}">
-          <span class="card-date-month">${+m}月</span>
-          <span class="card-date-day">${+d}</span>
+      const subParts = [esc(exp.category), payerName];
+      if (exp.isRecurring) subParts.push('<span style="color:var(--accent)">固定費</span>');
+      const inner = `<div class="list-card${mode==='readonly'?' standalone-card':''}" id="card-${exp.id}">
+        <div class="list-card-icon">${c.emoji?`<span style="font-size:18px;line-height:1">${c.emoji}</span>`:`<i class="fa-regular ${c.icon}" style="color:${c.color}"></i>`}</div>
+        <div class="list-card-body">
+          <div class="list-card-title">${exp.memo?esc(exp.memo):esc(exp.category)}</div>
+          <div class="list-card-sub">${subParts.join(' ・ ')}</div>
         </div>
-        <div class="card-body">
-          <div class="card-top">
-            <div class="card-icon" style="background:${c.color}">${c.emoji?`<span style="font-size:13px;line-height:1">${c.emoji}</span>`:`<i class="fa-regular ${c.icon}"></i>`}</div>
-            <span class="card-cat-name">${esc(exp.category)}</span>
-          </div>
-          ${exp.memo?`<div class="card-memo">${esc(exp.memo)}</div>`:''}
-          <div class="card-bottom">
-            <span class="card-badge">${payerName}</span>
-            ${exp.isRecurring?'<span class="card-badge recurring">固定費</span>':''}
-            <span class="card-amount">${fmt(exp.amount)}</span>
-          </div>
-        </div>
+        <span class="list-card-amount">${fmt(exp.amount)}</span>
         ${mode==='swipe'?`<button class="card-del" onclick="deleteExpense('${exp.id}')" aria-label="削除"><i class="fa-regular fa-trash-can"></i></button>`:''}
       </div>`;
       if (mode==='swipe') {
@@ -1984,7 +1977,7 @@
 
       const el=document.getElementById('homeList'), rec=r.slice(0,5);
       el.innerHTML = rec.length
-        ? rec.map(e=>cardHTML(e,'readonly')).join('')
+        ? rec.map(e=>listCardHTML(e,'readonly')).join('')
         : `<div class="empty"><i class="fa-regular fa-receipt"></i><p>まだ支出がありません。<br>「追加」タブから入力してみましょう！</p></div>`;
     }
 
@@ -2052,7 +2045,7 @@
         cells += `<div class="cal-cell${d === today ? ' today' : ''}">
           <div class="cal-day-num${numCls}">${d}</div>
           ${amt  > 0 ? `<div class="cal-day-amount">¥${fmtCalAmt(amt)}</div>` : ''}
-          ${rAmt > 0 ? `<div class="cal-day-amount" style="color:#C4B5FD">固¥${fmtCalAmt(rAmt)}</div>` : ''}
+          ${rAmt > 0 ? `<div class="cal-day-amount" style="color:var(--sub)">固¥${fmtCalAmt(rAmt)}</div>` : ''}
         </div>`;
       }
       document.getElementById('calendarGrid').innerHTML = cells;
@@ -2089,9 +2082,19 @@
         return (cat==='all'||e.category===cat)&&(payer==='all'||e.payer===payer);
       });
       const el=document.getElementById('listContainer');
-      el.innerHTML = filtered.length
-        ? filtered.map(e=>e.isSettlement?settleRecordHTML(e,'swipe'):cardHTML(e,'swipe')).join('')
-        : `<div class="empty"><i class="fa-regular fa-magnifying-glass"></i><p>${expenses.length===0?'まだ支出がありません。':'条件に一致する支出がありません。'}</p></div>`;
+      if (!filtered.length) {
+        el.innerHTML = `<div class="empty"><i class="fa-regular fa-magnifying-glass"></i><p>${expenses.length===0?'まだ支出がありません。':'条件に一致する支出がありません。'}</p></div>`;
+        return;
+      }
+      let html = '', lastDate = null;
+      filtered.forEach(e => {
+        if (e.date !== lastDate) {
+          html += `<div class="list-date-header">${fmtDateHeader(e.date)}</div>`;
+          lastDate = e.date;
+        }
+        html += e.isSettlement ? settleRecordHTML(e,'swipe') : listCardHTML(e);
+      });
+      el.innerHTML = html;
       initSwipe(el);
     }
 
@@ -2515,7 +2518,7 @@
 
         const listEl = document.getElementById('archiveExpenseList');
         listEl.innerHTML = data.length
-          ? data.map(e => e.isSettlement ? settleRecordHTML(e,'readonly') : cardHTML(e,'readonly')).join('')
+          ? data.map(e => e.isSettlement ? settleRecordHTML(e,'readonly') : listCardHTML(e,'readonly')).join('')
           : `<div class="empty"><i class="fa-regular fa-receipt"></i><p>支出データがありません</p></div>`;
       } catch (e) {
         document.getElementById('archiveExpenseList').innerHTML =
