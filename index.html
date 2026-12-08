@@ -98,12 +98,6 @@
       100% { transform: translateY(0) scale(1); }
     }
     .tab-item.tab-bounce i { animation: tabBounce 0.32s cubic-bezier(0.34,1.56,0.64,1) forwards; }
-    .tab-badge {
-      position: absolute; top: 8px; right: calc(50% - 18px);
-      background: var(--danger); color: white; font-size: 9px; font-weight: 600;
-      min-width: 16px; height: 16px; border-radius: 99px;
-      display: flex; align-items: center; justify-content: center; padding: 0 4px;
-    }
 
     /* ── Views ── */
     .view { display: none; }
@@ -449,13 +443,6 @@
     .archive-detail-title { font-size: 18px; font-weight: 600; flex: 1; }
     .readonly-badge { font-size: 11px; padding: 3px 9px; border-radius: 99px; background: color-mix(in srgb, var(--warning) 20%, white); color: #8A6116; flex-shrink: 0; }
 
-    /* ── Manual archive ── */
-    .btn-manual-archive {
-      padding: 8px 16px; background: none; border: 1px dashed var(--border); border-radius: 8px;
-      font-family: 'Noto Sans JP', sans-serif; font-size: 12px; color: var(--sub); cursor: pointer; transition: all 0.15s;
-    }
-    .btn-manual-archive:hover { background: var(--surface); color: var(--text); }
-
     /* ── Category modal ── */
     .modal-overlay {
       position: fixed; inset: 0; z-index: 300;
@@ -486,7 +473,6 @@
       padding: 12px 0; border-bottom: 1px solid var(--border);
     }
     .modal-cat-item:last-child { border-bottom: none; }
-    .modal-cat-dot  { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
     .modal-cat-name { flex: 1; font-size: 14px; }
     .modal-cat-del  {
       width: 30px; height: 30px; border-radius: 8px; border: none;
@@ -495,7 +481,6 @@
       cursor: pointer; font-size: 13px; flex-shrink: 0; transition: background 0.15s;
     }
     .modal-cat-del:hover { background: color-mix(in srgb, var(--danger) 22%, white); }
-    .modal-add-row { display: flex; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
     .btn-modal-add {
       padding: 13px 16px; background: var(--primary); color: white; border: none;
       border-radius: 12px; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; font-weight: 600;
@@ -595,26 +580,7 @@
     }
     .btn-logout:hover { color: var(--danger); border-color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, white); }
 
-    /* ── Settings button ── */
-    .btn-settings {
-      width: 30px; height: 30px; border-radius: 8px;
-      background: none; border: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: center;
-      cursor: pointer; color: var(--sub); font-size: 12px;
-      transition: all 0.15s; flex-shrink: 0;
-    }
-    .btn-settings:hover { color: var(--primary); border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, white); }
-
     /* ── Fixed expense (固定費) ── */
-    .btn-fixed-toggle {
-      width: 100%; padding: 13px; background: var(--bg);
-      border: 1px dashed var(--border); border-radius: 12px;
-      font-family: 'Noto Sans JP', sans-serif; font-size: 14px;
-      color: var(--sub); cursor: pointer; transition: all 0.15s;
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-    }
-    .btn-fixed-toggle.active { background: color-mix(in srgb, var(--primary) 8%, white); border-color: var(--primary); color: var(--primary); border-style: solid; }
-    .fixed-section { background: var(--bg); border-radius: 12px; padding: 16px; margin-bottom: 20px; border: 1px solid var(--border); }
     .freq-selector { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
     .freq-btn {
       width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border);
@@ -1027,11 +993,6 @@
     <div class="view" id="view-archive">
       <div id="archiveListView">
         <div id="archiveMonthList"></div>
-        <div id="manualArchiveWrap" style="display:none;text-align:center;padding-top:8px">
-          <button class="btn-manual-archive" onclick="manualArchive()">
-            <i class="fa-regular fa-box-archive"></i> 今月をアーカイブ（テスト用）
-          </button>
-        </div>
       </div>
       <div id="archiveDetailView" style="display:none">
         <div class="archive-detail-header">
@@ -1039,7 +1000,7 @@
           <span class="archive-detail-title" id="archiveDetailTitle"></span>
           <span class="readonly-badge">閲覧のみ</span>
         </div>
-        <div class="summary-card archived">
+        <div class="summary-card">
           <div class="summary-label">この月の合計支出</div>
           <div class="summary-total" id="archiveTotal">¥0</div>
           <div class="summary-payers">
@@ -1076,9 +1037,7 @@
     <button class="tab-item active" id="tab-home"    onclick="showTab('home')">   <i class="fa-solid fa-house"></i><span>ホーム</span></button>
     <button class="tab-item"        id="tab-add"     onclick="showTab('add')">    <i class="fa-solid fa-plus"></i><span>追加</span></button>
     <button class="tab-item"        id="tab-list"    onclick="showTab('list')">   <i class="fa-solid fa-list"></i><span>一覧</span></button>
-    <button class="tab-item"        id="tab-archive" onclick="showTab('archive')"><i class="fa-solid fa-box-archive"></i><span>アーカイブ</span>
-      <span class="tab-badge" id="archiveBadge" style="display:none"></span>
-    </button>
+    <button class="tab-item"        id="tab-archive" onclick="showTab('archive')"><i class="fa-solid fa-box-archive"></i><span>アーカイブ</span></button>
   </nav>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
@@ -1099,8 +1058,6 @@
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
        定数
        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-    const STORAGE_KEY = 'kakeibo_current', MONTH_KEY = 'kakeibo_current_month', ARCH_PFX = 'kakeibo_archive_';
-    const CAT_KEY = 'kakeibo_categories';
     const FONT = "'Noto Sans JP', sans-serif";
 
     const DEFAULT_CATS = [
@@ -1121,7 +1078,6 @@
     let modalSelColor = CAT_COLORS[0], modalSelEmoji = '🏷️';
     let NAMES = { bf: '彼氏', gf: '彼女' };
     let recurringExpenses = [];
-    let settledThroughDay = 0;
     let calViewYear = new Date().getFullYear();
     let calViewMonth = new Date().getMonth(); // 0-indexed
     let carryoverData = null;
@@ -1206,8 +1162,24 @@
     async function doLogout() {
       if (!confirm('ログアウトしますか？')) return;
       stopListeners();
-      expenses = []; CAT = {};
-      await auth.signOut();
+      await auth.signOut(); // onAuthStateChanged(null) で resetAppState() が走る
+    }
+
+    // ログアウト時に前のアカウントの状態を残さないよう、すべて初期値に戻す
+    function resetAppState() {
+      stopListeners();
+      expenses = []; CAT = {}; selCategory = ''; selPayer = '彼氏';
+      NAMES = { bf: '彼氏', gf: '彼女' };
+      recurringExpenses = [];
+      carryoverData = null;
+      currentArchiveMonthKey = null;
+      const now = new Date();
+      calViewYear = now.getFullYear(); calViewMonth = now.getMonth();
+      prevVals.total = 0;
+      Object.keys(CHARTS).forEach(destroyChart);
+      chartData.home = null; chartData.archive = null;
+      document.querySelectorAll('#payerBtnBf, #payerBtnGf').forEach(b => b.classList.remove('active'));
+      document.getElementById('payerBtnBf').classList.add('active');
     }
 
     function showLoginScreen() {
@@ -1260,14 +1232,13 @@
         .onSnapshot(doc => {
           if (doc.exists) {
             const d = doc.data();
-            if (d.categories && Object.keys(d.categories).length > 0) {
+            if (d.categories && typeof d.categories === 'object') {
               CAT = d.categories;
               if (!selCategory || !CAT[selCategory]) selCategory = Object.keys(CAT)[0] || '';
               refreshCategoryUI();
             }
             if (d.partnerNames) { NAMES = { bf: '彼氏', gf: '彼女', ...d.partnerNames }; applyNames(); }
             if (Array.isArray(d.recurringExpenses)) { recurringExpenses = d.recurringExpenses; renderRecurringList(); renderCalendar(); }
-            if (typeof d.settledThroughDay === 'number') settledThroughDay = d.settledThroughDay;
           }
         }, () => {});
     }
@@ -1304,61 +1275,29 @@
     }
 
     async function saveCategoriesToFirestore() {
-      await db.doc(sRef()).set({ categories: CAT }, { merge: true });
+      // merge:true だとマップが深くマージされ、削除したカテゴリが残る。
+      // mergeFields で categories フィールドだけを丸ごと置き換える。
+      await db.doc(sRef()).set({ categories: CAT }, { mergeFields: ['categories'] });
     }
 
-    /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-       LocalStorage からの移行（初回ログイン時）
-       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-    async function migrateFromLocalStorage() {
-      try {
-        const snap = await db.collection(sRef('expenses')).limit(1).get();
-        if (!snap.empty) return; // 既存データあり
+    function expRef(id) { return db.collection(sRef('expenses')).doc(id); }
 
-        const localExp = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-        const localCat = JSON.parse(localStorage.getItem(CAT_KEY) || '{}');
-        const localMonth = localStorage.getItem(MONTH_KEY);
-        let migrated = false;
-
-        if (localExp.length > 0) {
-          const batch = db.batch();
-          localExp.forEach(exp => {
-            const ref = db.collection(sRef('expenses')).doc(exp.id || genId());
-            batch.set(ref, {
-              ...exp,
-              createdAt: firebase.firestore.Timestamp.fromDate(new Date(exp.date || Date.now()))
-            });
-          });
-          await batch.commit();
-          migrated = true;
+    // 精算レコード（一覧に並ぶ「精算」行）を組み立てる
+    function buildSettleRecord(s, items, memo) {
+      return {
+        id: genId(), date: todayLocal(),
+        category: '_settlement', amount: 0, payer: '_system',
+        memo, isSettlement: true,
+        settleData: {
+          bf: s.bf, gf: s.gf, owe: s.owe,
+          from: s.from, to: s.to, even: s.even,
+          bfName: NAMES.bf, gfName: NAMES.gf,
+          snapshot: items.map(e => ({
+            id: e.id, date: e.date, category: e.category,
+            amount: e.amount, payer: e.payer, memo: e.memo || ''
+          }))
         }
-
-        if (Object.keys(localCat).length > 0 || localMonth) {
-          const update = {};
-          if (Object.keys(localCat).length > 0) update.categories = localCat;
-          if (localMonth) update.currentMonth = localMonth;
-          await db.doc(sRef()).set(update, { merge: true });
-        }
-
-        // アーカイブを移行
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i);
-          if (!key?.startsWith(ARCH_PFX)) continue;
-          const monthKey = key.replace(ARCH_PFX, '');
-          const data = JSON.parse(localStorage.getItem(key) || '[]');
-          if (data.length > 0) {
-            await db.doc(sRef(`archives/${monthKey}`)).set({
-              expenses: data,
-              archivedAt: firebase.firestore.FieldValue.serverTimestamp()
-            });
-            migrated = true;
-          }
-        }
-
-        if (migrated) showToast('📤 既存データをクラウドに移行しました');
-      } catch (e) {
-        console.warn('Migration failed:', e);
-      }
+      };
     }
 
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1482,39 +1421,75 @@
 
     async function deleteCategoryModal(name) {
       if (!confirm(`「${name}」を削除しますか？`)) return;
+      const removed = CAT[name];
       delete CAT[name];
-      await saveCategoriesToFirestore();
+      try {
+        await saveCategoriesToFirestore();
+      } catch (e) {
+        CAT[name] = removed;
+        showToast('削除に失敗しました');
+        console.error('deleteCategory error:', e);
+        return;
+      }
       if (selCategory === name) selCategory = Object.keys(CAT)[0] || '';
       refreshCategoryUI();
       showToast(`「${name}」を削除しました`);
     }
 
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-       アーカイブチェック（月替わり自動アーカイブ）
+       アーカイブ（月替わり自動アーカイブ）
        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-    async function archiveCheck() {
+    // archives/{monthKey} の配列に追記する。既存の内容は上書きせず、同じ id は重複させない。
+    async function appendToArchive(monthKey, items) {
+      const ref = db.doc(sRef(`archives/${monthKey}`));
+      await db.runTransaction(async tx => {
+        const doc = await tx.get(ref);
+        const existing = doc.exists ? (doc.data().expenses || []) : [];
+        const ids = new Set(existing.map(e => e.id));
+        const merged = existing.concat(items.filter(e => !ids.has(e.id)));
+        tx.set(ref, {
+          expenses: merged,
+          archivedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+      });
+    }
+
+    // バッチは1回500件までなので分割して削除する
+    async function deleteExpenseDocs(ids) {
+      for (let i = 0; i < ids.length; i += 450) {
+        const batch = db.batch();
+        ids.slice(i, i + 450).forEach(id => batch.delete(expRef(id)));
+        await batch.commit();
+      }
+    }
+
+    // 今月より前の日付の支出を、日付の月のアーカイブへ移す。
+    // アーカイブに書いた id だけを削除するので、途中でパートナーが追加した支出は消えない。
+    // 追記→削除の順なので、途中で失敗しても次回の実行で続きから処理される。
+    async function archivePastMonths() {
       try {
         const cur = getMonth();
-        const configSnap = await db.doc(sRef()).get();
-        const stored = configSnap.exists ? configSnap.data().currentMonth : null;
-
-        if (stored && stored !== cur && expenses.length > 0) {
-          const batch = db.batch();
-          batch.set(db.doc(sRef(`archives/${stored}`)), {
-            expenses: expenses.slice(),
-            archivedAt: firebase.firestore.FieldValue.serverTimestamp()
-          });
-          const expSnap = await db.collection(sRef('expenses')).get();
-          expSnap.forEach(doc => batch.delete(doc.ref));
-          await batch.commit();
-          expenses = [];
-          showToast('📦 先月のデータをアーカイブしました');
+        const snap = await db.collection(sRef('expenses')).get();
+        const byMonth = {};
+        snap.docs.forEach(d => {
+          const e = { id: d.id, ...d.data() };
+          const m = (e.date || '').slice(0, 7);
+          if (!m || m >= cur) return;
+          (byMonth[m] = byMonth[m] || []).push(e);
+        });
+        const months = Object.keys(byMonth);
+        if (!months.length) return;
+        const moved = new Set();
+        for (const m of months) {
+          await appendToArchive(m, byMonth[m]);
+          const ids = byMonth[m].map(e => e.id);
+          await deleteExpenseDocs(ids);
+          ids.forEach(id => moved.add(id));
         }
-
-        settledThroughDay = 0;
-        await db.doc(sRef()).set({ currentMonth: cur, settledThroughDay: 0 }, { merge: true });
+        expenses = expenses.filter(e => !moved.has(e.id));
+        showToast('過去の月のデータをアーカイブしました');
       } catch (e) {
-        console.warn('archiveCheck error:', e);
+        console.warn('archivePastMonths error:', e);
       }
     }
 
@@ -1840,7 +1815,7 @@
       return inner;
     }
 
-    function settleRecordHTML(exp, mode) {
+    function settleRecordHTML(exp) {
       const sd = exp.settleData;
       const hasDetail = sd && typeof sd.bf === 'number';
       const tapAttr = hasDetail ? `onclick="openSettleDetail('${exp.id}')"` : '';
@@ -1958,7 +1933,7 @@
       document.getElementById('settleBf').textContent=fmt(s.bf);
       document.getElementById('settleGf').textContent=fmt(s.gf);
       if (s.total===0) {
-        const hasSettled = real().some(e=>e.settled) || settledThroughDay > 0;
+        const hasSettled = real().some(e=>e.settled);
         if (hasSettled) { msgEl.textContent='✅ 精算済みです！'; msgEl.className='settle-message even'; }
         else            { msgEl.textContent='支出を入力すると精算額が表示されます'; msgEl.className='settle-message empty'; }
         btn.disabled=true;
@@ -2092,7 +2067,7 @@
           html += `<div class="list-date-header">${fmtDateHeader(e.date)}</div>`;
           lastDate = e.date;
         }
-        html += e.isSettlement ? settleRecordHTML(e,'swipe') : listCardHTML(e);
+        html += e.isSettlement ? settleRecordHTML(e) : listCardHTML(e);
       });
       el.innerHTML = html;
       initSwipe(el);
@@ -2268,35 +2243,18 @@
         : `精算完了：${fromName}が${toName}に${fmt(s.owe)}を受け渡し`;
 
       try {
+        // 「精算済みにする」と「精算レコードの追加」を1つのバッチで書き、どちらか片方だけ残らないようにする
         const toSettle = unsettledReal();
-        if (toSettle.length > 0) {
-          const settleBatch = db.batch();
-          toSettle.forEach(e => {
-            settleBatch.update(db.collection(sRef('expenses')).doc(e.id), { settled: true });
-          });
-          await settleBatch.commit();
-        }
-
-        settledThroughDay = new Date().getDate();
-        await db.doc(sRef()).set({ settledThroughDay }, { merge: true });
-
-        await writeExpense({
-          id: genId(),
-          date: todayLocal(),
-          category: '_settlement', amount: 0, payer: '_system',
-          memo, isSettlement: true,
-          settleData: {
-            bf: s.bf, gf: s.gf, owe: s.owe,
-            from: s.from, to: s.to, even: s.even,
-            bfName: NAMES.bf, gfName: NAMES.gf,
-            snapshot: toSettle.map(e => ({
-              id: e.id, date: e.date, category: e.category,
-              amount: e.amount, payer: e.payer, memo: e.memo || ''
-            }))
-          }
+        const { id, ...rec } = buildSettleRecord(s, toSettle, memo);
+        const batch = db.batch();
+        toSettle.forEach(e => batch.update(expRef(e.id), { settled: true }));
+        batch.set(expRef(id), {
+          ...rec, settled: false,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
+        await batch.commit();
 
-        showToast('✅ ' + memo);
+        showToast(memo);
       } catch (e) {
         btn.disabled = false;
         stopSettleAnimation();
@@ -2361,33 +2319,23 @@
     async function _archiveSettle(monthKey, unsettledExpenses, animData) {
       startSettleAnimation(animData);
       try {
-        const snap = await db.doc(sRef(`archives/${monthKey}`)).get();
-        const data = snap.exists ? snap.data().expenses || [] : [];
+        // 読んで書き戻す間に他の更新が入っても失われないよう、トランザクションで更新する
+        const ref = db.doc(sRef(`archives/${monthKey}`));
         const ids = new Set(unsettledExpenses.map(e => e.id));
-        const updated = data.map(e => ids.has(e.id) ? {...e, settled: true} : e);
         const [y, m] = monthKey.split('-');
-        updated.push({
-          id: genId(),
-          date: todayLocal(),
-          category: '_settlement', amount: 0, payer: '_system',
-          memo: `${+y}年${+m}月分の精算`,
-          isSettlement: true,
-          settleData: {
-            bf: animData.bf, gf: animData.gf, owe: animData.owe,
-            from: animData.from, to: animData.to, even: animData.even,
-            bfName: NAMES.bf, gfName: NAMES.gf,
-            snapshot: unsettledExpenses.map(e => ({
-              id: e.id, date: e.date, category: e.category,
-              amount: e.amount, payer: e.payer, memo: e.memo || ''
-            }))
-          }
+        const record = buildSettleRecord(animData, unsettledExpenses, `${+y}年${+m}月分の精算`);
+        await db.runTransaction(async tx => {
+          const snap = await tx.get(ref);
+          const data = snap.exists ? snap.data().expenses || [] : [];
+          const updated = data.map(e => ids.has(e.id) ? {...e, settled: true} : e);
+          updated.push(record);
+          tx.set(ref, { expenses: updated }, { merge: true });
         });
-        await db.doc(sRef(`archives/${monthKey}`)).update({ expenses: updated });
         if (carryoverData && carryoverData.monthKey === monthKey) {
           carryoverData = null;
           renderCarryoverCard();
         }
-        showToast('✅ 精算完了しました');
+        showToast('精算完了しました');
       } catch (err) {
         stopSettleAnimation();
         showToast('エラーが発生しました');
@@ -2445,12 +2393,6 @@
       try {
         const snap = await db.collection(sRef('archives')).get();
         const docs = snap.docs.sort((a, b) => b.id.localeCompare(a.id));
-
-        const badge = document.getElementById('archiveBadge');
-        badge.textContent = docs.length;
-        badge.style.display = docs.length ? '' : 'none';
-
-        document.getElementById('manualArchiveWrap').style.display = real().length ? '' : 'none';
 
         if (!docs.length) {
           el.innerHTML = `<div class="empty"><i class="fa-regular fa-box-archive"></i><p>アーカイブはまだありません。<br>月が変わると自動的に保存されます。</p></div>`;
@@ -2518,31 +2460,11 @@
 
         const listEl = document.getElementById('archiveExpenseList');
         listEl.innerHTML = data.length
-          ? data.map(e => e.isSettlement ? settleRecordHTML(e,'readonly') : listCardHTML(e,'readonly')).join('')
+          ? data.map(e => e.isSettlement ? settleRecordHTML(e) : listCardHTML(e,'readonly')).join('')
           : `<div class="empty"><i class="fa-regular fa-receipt"></i><p>支出データがありません</p></div>`;
       } catch (e) {
         document.getElementById('archiveExpenseList').innerHTML =
           `<div class="empty"><i class="fa-solid fa-triangle-exclamation"></i><p>読み込みエラーが発生しました</p></div>`;
-      }
-    }
-
-    async function manualArchive() {
-      if (!confirm('今月のデータをアーカイブしますか？\n（テスト用機能です）')) return;
-      if (!real().length) { showToast('アーカイブするデータがありません'); return; }
-
-      try {
-        const cur = getMonth();
-        const batch = db.batch();
-        batch.set(db.doc(sRef(`archives/${cur}`)), {
-          expenses: expenses.slice(),
-          archivedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        const expSnap = await db.collection(sRef('expenses')).get();
-        expSnap.forEach(doc => batch.delete(doc.ref));
-        await batch.commit();
-        showToast('📦 アーカイブしました');
-      } catch (e) {
-        showToast('エラーが発生しました');
       }
     }
 
@@ -2570,8 +2492,8 @@
           currentUser = user;
           await onLoginSuccess();
         } else {
-          stopListeners();
-          expenses = []; CAT = {};
+          currentUser = null;
+          resetAppState();
           showLoginScreen();
         }
       });
@@ -2585,30 +2507,20 @@
       document.getElementById('headerMonth').textContent = today.toLocaleDateString('ja-JP', {year:'numeric', month:'long'});
       prevVals.total = 0;
 
-      // ── Bug 1 Fix: config を先に独立した try で取得し recurringExpenses を確実にセット ──
+      // config を先に独立した try で取得し recurringExpenses を確実にセット
       try {
         const configSnap = await db.doc(sRef()).get();
-        console.log('[DEBUG] configSnap.exists:', configSnap.exists);
         if (configSnap.exists) {
           const d = configSnap.data();
-          console.log('[DEBUG] config data:', JSON.stringify(d));
-          if (d.categories && Object.keys(d.categories).length) {
+          if (d.categories && typeof d.categories === 'object') {
             CAT = d.categories;
             if (!selCategory || !CAT[selCategory]) selCategory = Object.keys(CAT)[0] || '';
           }
           if (d.partnerNames) NAMES = { bf: '彼氏', gf: '彼女', ...d.partnerNames };
-          if (Array.isArray(d.recurringExpenses)) {
-            recurringExpenses = d.recurringExpenses;
-            console.log('[DEBUG] recurringExpenses loaded:', recurringExpenses.length, '件');
-          } else {
-            console.warn('[DEBUG] recurringExpenses フィールドが config に存在しないか配列でない:', d.recurringExpenses);
-          }
-          if (typeof d.settledThroughDay === 'number') settledThroughDay = d.settledThroughDay;
-        } else {
-          console.warn('[DEBUG] config ドキュメントが存在しない');
+          if (Array.isArray(d.recurringExpenses)) recurringExpenses = d.recurringExpenses;
         }
       } catch (err) {
-        console.error('[DEBUG] config 読み込みエラー:', err);
+        console.error('config 読み込みエラー:', err);
       }
 
       // expenses は別途取得（config 取得失敗が recurringExpenses に影響しないよう分離）
@@ -2623,19 +2535,16 @@
       applyNames();
       renderRecurringList();
 
-      // LocalStorageデータ移行（初回のみ）
-      await migrateFromLocalStorage();
-
-      // 月替わりアーカイブチェック（古い月のデータをアーカイブしてから固定費を生成する）
-      await archiveCheck();
+      // 今月より前の日付の支出をアーカイブへ移す（固定費を生成する前に実行）
+      await archivePastMonths();
 
       // 過去月に未精算が残っていないか確認（持ち越し精算カード用）
       await checkPrevMonthCarryover();
 
-      // 今月の固定費レコードが未作成なら自動生成（archiveCheck後、かつ recurringExpenses セット後に実行）
+      // 今月の固定費レコードが未作成なら自動生成（アーカイブ後、かつ recurringExpenses セット後に実行）
       await createCurrentMonthRecurring();
 
-      // ── Bug 2 Fix: リアルタイムリスナー開始（初回スナップショット受信後に renderHome + hideLoginScreen を実行）──
+      // リアルタイムリスナー開始（初回スナップショット受信後に renderHome + hideLoginScreen を実行）
       setupListeners();
     }
   </script>
