@@ -919,8 +919,8 @@
         <div class="chart-header">
           <span class="chart-title">カテゴリ別内訳</span>
           <div class="chart-tabs">
-            <button class="chart-tab active" data-type="pie" onclick="switchChart('home','pie',this)"><i class="fa-solid fa-chart-pie"></i> 割合</button>
-            <button class="chart-tab"        data-type="bar" onclick="switchChart('home','bar',this)"><i class="fa-solid fa-chart-bar"></i> 金額</button>
+            <button class="chart-tab active" data-type="pie" onclick="switchChart('home','pie')"><i class="fa-solid fa-chart-pie"></i> 割合</button>
+            <button class="chart-tab"        data-type="bar" onclick="switchChart('home','bar')"><i class="fa-solid fa-chart-bar"></i> 金額</button>
           </div>
         </div>
         <div id="homePieWrap" style="position:relative;height:270px"><canvas id="homePieCanvas"></canvas></div>
@@ -1044,8 +1044,8 @@
           <div class="chart-header">
             <span class="chart-title">カテゴリ別内訳</span>
             <div class="chart-tabs">
-              <button class="chart-tab active" data-type="pie" onclick="switchChart('archive','pie',this)"><i class="fa-solid fa-chart-pie"></i> 割合</button>
-              <button class="chart-tab"        data-type="bar" onclick="switchChart('archive','bar',this)"><i class="fa-solid fa-chart-bar"></i> 金額</button>
+              <button class="chart-tab active" data-type="pie" onclick="switchChart('archive','pie')"><i class="fa-solid fa-chart-pie"></i> 割合</button>
+              <button class="chart-tab"        data-type="bar" onclick="switchChart('archive','bar')"><i class="fa-solid fa-chart-bar"></i> 金額</button>
             </div>
           </div>
           <div id="archivePieWrap" style="position:relative;height:270px"><canvas id="archivePieCanvas"></canvas></div>
@@ -1099,10 +1099,13 @@
        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
     let CAT = {}, expenses = [], selPayer = '彼氏', selCategory = '';
     const CHARTS = {}, chartData = { home: null, archive: null };
+    const chartType = { home: 'pie', archive: 'pie' }; // 再描画しても選択中のタブ（円/棒）を保つ
     const prevVals = { total: 0 };
     let modalSelColor = CAT_COLORS[0], modalSelEmoji = '🏷️';
     let NAMES = { bf: '彼氏', gf: '彼女' };
     let recurringExpenses = [];
+    let skippedRecurring = [];   // 削除された固定費レコードの id（自動生成で復活させない）
+    let lastActiveDate = '';     // 最後に起動処理をした日付（日付・月の変わり目の検知用）
     let calViewYear = new Date().getFullYear();
     let calViewMonth = new Date().getMonth(); // 0-indexed
     let carryoverData = null;
@@ -1212,7 +1215,7 @@
       stopListeners();
       expenses = []; CAT = {}; selCategory = ''; selPayer = '彼氏';
       NAMES = { bf: '彼氏', gf: '彼女' };
-      recurringExpenses = [];
+      recurringExpenses = []; skippedRecurring = []; lastActiveDate = '';
       carryoverData = null;
       currentArchiveMonthKey = null;
       const now = new Date();
@@ -1220,6 +1223,7 @@
       prevVals.total = 0;
       Object.keys(CHARTS).forEach(destroyChart);
       chartData.home = null; chartData.archive = null;
+      chartType.home = 'pie'; chartType.archive = 'pie';
       document.querySelectorAll('#payerBtnBf, #payerBtnGf').forEach(b => b.classList.remove('active'));
       document.getElementById('payerBtnBf').classList.add('active');
       // 次にログインしたときはホームから始める
@@ -1267,7 +1271,7 @@
       _unsubExpenses = db.collection(sRef('expenses'))
         .onSnapshot(snap => {
           expenses = sortExpenses(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-          updateSyncStatus('online');
+          updateSyncStatus(navigator.onLine ? 'online' : 'offline');
           renderHome();
           if (firstSnapshot) { firstSnapshot = false; hideLoginScreen(); }
           const activeTab = document.querySelector('.tab-item.active')?.id;
@@ -1289,6 +1293,7 @@
             }
             if (d.partnerNames) { NAMES = { bf: '彼氏', gf: '彼女', ...d.partnerNames }; applyNames(); }
             if (Array.isArray(d.recurringExpenses)) { recurringExpenses = d.recurringExpenses; renderRecurringList(); renderCalendar(); }
+            if (Array.isArray(d.skippedRecurring)) skippedRecurring = d.skippedRecurring;
           }
         }, () => {});
     }
@@ -1301,6 +1306,9 @@
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
        同期ステータス
        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+    window.addEventListener('online',  () => { if (currentUser) updateSyncStatus('online'); });
+    window.addEventListener('offline', () => { if (currentUser) updateSyncStatus('offline'); });
+
     function updateSyncStatus(s) {
       const dot = document.getElementById('syncDot');
       dot.className = 'sync-dot ' + s;
@@ -1564,6 +1572,25 @@
     function real(arr)  { return (arr||expenses).filter(e=>!e.isSettlement); }
     function unsettledReal(arr) { return real(arr).filter(e=>!e.settled); }
     function getMonth() { const n=new Date(); return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`; }
+    function monthLabel(key) { const [y,m]=key.split('-'); return `${+y}年${+m}月`; }
+    function endOfMonthLocal() { const n=new Date(); const d=new Date(n.getFullYear(), n.getMonth()+1, 0); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+    // payer の内部キー（'彼氏' / '彼女'）を表示名に変える
+    function payerName(key) { return key === '彼氏' ? NAMES.bf : key === '彼女' ? NAMES.gf : key; }
+    // 支払者ごとの合計
+    function sumByPayer(arr) {
+      let bf = 0, gf = 0;
+      arr.forEach(e => { if (e.payer === '彼氏') bf += e.amount; else if (e.payer === '彼女') gf += e.amount; });
+      return { bf, gf, total: bf + gf };
+    }
+    // 精算額: 多く払った人へ、差額の半分を渡す
+    function settleOf(arr) {
+      const { bf, gf, total } = sumByPayer(arr);
+      const diff = Math.abs(bf - gf), owe = Math.round(diff / 2);
+      let from = '', to = '';
+      if (bf > gf) { from = '彼女'; to = '彼氏'; } else if (gf > bf) { from = '彼氏'; to = '彼女'; }
+      return { bf, gf, owe, from, to, even: diff === 0, total };
+    }
+    function settleMessage(s) { return `${payerName(s.from)} が ${payerName(s.to)} に ${fmt(s.owe)} 渡す`; }
 
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
        設定 / パートナー名
@@ -1639,27 +1666,35 @@
       await db.doc(sRef()).set({ recurringExpenses }, { merge: true });
     }
     // existing: サーバー上に今ある支出の一覧（すでにある固定費レコードを上書きしないために使う）
+    // 固定費 re の、指定した月の支払い予定。その月にない日（31日など）は月末に寄せる。
+    // id は従来どおり rec_{固定費id}_{日付}。月末に寄せた分は日付が重ならないよう元の日を付ける。
+    function recurringOccurrences(re, year, month) {
+      const lastDate = new Date(year, month + 1, 0).getDate();
+      const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
+      return re.daysOfMonth.map(day => {
+        const d = Math.min(day, lastDate);
+        const date = `${monthStr}-${String(d).padStart(2, '0')}`;
+        const id = day > lastDate ? `rec_${re.id}_${monthStr}-d${day}` : `rec_${re.id}_${date}`;
+        return { id, date, day: d };
+      });
+    }
+
     async function createCurrentMonthRecurring(existing = expenses) {
       if (!recurringExpenses.length) return;
       const now = new Date();
       const today = now.getDate();
-      const year  = now.getFullYear();
-      const month = now.getMonth();
-      const monthStr = `${year}-${String(month+1).padStart(2,'0')}`;
       const existingIds = new Set(existing.map(e => e.id));
+      const skipped = new Set(skippedRecurring);
       const batch = db.batch();
       const newRecs = [];
       recurringExpenses.forEach(re => {
-        re.daysOfMonth.forEach(day => {
+        recurringOccurrences(re, now.getFullYear(), now.getMonth()).forEach(({ id: recId, date: dateStr, day }) => {
           if (day > today) return;
-          if (day > new Date(year, month+1, 0).getDate()) return;
-          const dateStr = `${monthStr}-${String(day).padStart(2,'0')}`;
-          const recId   = `rec_${re.id}_${dateStr}`;
-          if (existingIds.has(recId)) return;
+          if (existingIds.has(recId) || skipped.has(recId)) return;
           const rec = { id: recId, date: dateStr, category: re.category, amount: re.amount,
                         payer: re.payer, memo: re.memo||'', isRecurring: true, recurringId: re.id };
           newRecs.push(rec);
-          batch.set(db.collection(sRef('expenses')).doc(recId), {
+          batch.set(expRef(recId), {
             ...rec, createdAt: firebase.firestore.FieldValue.serverTimestamp()
           });
         });
@@ -1687,12 +1722,11 @@
       el.innerHTML = recurringExpenses.map(re => {
         const c = CAT[re.category] || { color: '#999', emoji: '🏷️' };
         const daysStr = re.daysOfMonth.map(d => `${d}日`).join('・');
-        const payerName = re.payer === '彼氏' ? NAMES.bf : NAMES.gf;
         return `<div class="recurring-item">
           <div style="width:28px;height:28px;border-radius:8px;background:${esc(c.color)};display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0">${esc(c.emoji||'🏷️')}</div>
           <div style="flex:1;min-width:0">
             <div style="font-size:13px;font-weight:700">${esc(re.category)}${re.memo ? ' · '+esc(re.memo) : ''}</div>
-            <div style="font-size:11px;color:var(--sub);margin-top:2px">毎月 ${daysStr} · ${fmt(re.amount)} · ${esc(payerName)}</div>
+            <div style="font-size:11px;color:var(--sub);margin-top:2px">毎月 ${daysStr} · ${fmt(re.amount)} · ${esc(payerName(re.payer))}</div>
           </div>
           <button class="modal-cat-del" data-id="${esc(re.id)}" onclick="deleteRecurring(this.dataset.id)">
             <i class="fa-solid fa-xmark"></i>
@@ -1741,21 +1775,13 @@
       if (name==='archive') renderArchiveTab();
     }
 
-    function selectPayer(p, btn) { selPayer=p; document.querySelectorAll('.payer-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); }
+    function selectPayer(p, btn) { selPayer=p; document.querySelectorAll('#payerBtnBf, #payerBtnGf').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); }
     function selectCat(cat, btn) { selCategory=cat; document.querySelectorAll('.cat-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); }
 
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
        精算計算
        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-    function calcSettle(data) {
-      const r = unsettledReal(data);
-      const bf = r.filter(e=>e.payer==='彼氏').reduce((s,e)=>s+e.amount, 0);
-      const gf = r.filter(e=>e.payer==='彼女').reduce((s,e)=>s+e.amount, 0);
-      const diff=Math.abs(bf-gf), owe=Math.round(diff/2);
-      let from='', to='';
-      if(bf>gf){from='彼女';to='彼氏';}else if(gf>bf){from='彼氏';to='彼女';}
-      return {bf, gf, owe, from, to, even: diff===0, total: bf+gf};
-    }
+    function calcSettle(data) { return settleOf(unsettledReal(data)); }
 
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
        Chart.js
@@ -1819,26 +1845,23 @@
       if (!filtered.length) { card.style.display='none'; destroyChart(cfg.pk); destroyChart(cfg.bk); chartData[sec]=null; return; }
       card.style.display='';
       chartData[sec]={filtered,total};
-      document.querySelectorAll(`#${cfg.card} .chart-tab`).forEach((t,i)=>t.classList.toggle('active',i===0));
-      document.getElementById(cfg.pieW).style.display='';
-      document.getElementById(cfg.barW).style.display='none';
-      buildPie(cfg.pk, cfg.pieC, filtered, total);
-      destroyChart(cfg.bk);
+      showChart(sec);
     }
 
-    function switchChart(sec, type, btn) {
-      const cfg=CHART_CFG[sec];
-      document.querySelectorAll(`#${cfg.card} .chart-tab`).forEach(t=>t.classList.remove('active'));
-      btn.classList.add('active');
-      if (type==='pie') {
-        document.getElementById(cfg.barW).style.display='none';
-        document.getElementById(cfg.pieW).style.display='';
-        if(chartData[sec]) buildPie(cfg.pk,cfg.pieC,chartData[sec].filtered,chartData[sec].total);
-      } else {
-        document.getElementById(cfg.pieW).style.display='none';
-        document.getElementById(cfg.barW).style.display='';
-        if(chartData[sec]) buildBar(cfg.bk,cfg.barC,chartData[sec].filtered);
-      }
+    // chartType[sec]（円/棒）に合わせてタブ・表示・グラフを揃える
+    function showChart(sec) {
+      const cfg=CHART_CFG[sec], type=chartType[sec];
+      document.querySelectorAll(`#${cfg.card} .chart-tab`).forEach(t=>t.classList.toggle('active', t.dataset.type===type));
+      document.getElementById(cfg.pieW).style.display = type==='pie' ? '' : 'none';
+      document.getElementById(cfg.barW).style.display = type==='bar' ? '' : 'none';
+      if (!chartData[sec]) return;
+      if (type==='pie') { destroyChart(cfg.bk); buildPie(cfg.pk, cfg.pieC, chartData[sec].filtered, chartData[sec].total); }
+      else              { destroyChart(cfg.pk); buildBar(cfg.bk, cfg.barC, chartData[sec].filtered); }
+    }
+
+    function switchChart(sec, type) {
+      chartType[sec] = type;
+      showChart(sec);
     }
 
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1848,8 +1871,7 @@
     /* mode: 'swipe'（一覧タブ、スワイプ削除あり） / 'readonly'（ホーム最近の支出・アーカイブ） */
     function listCardHTML(exp, mode='swipe') {
       const c = CAT[exp.category]||{color:'#999',icon:'fa-circle'};
-      const payerName = esc(exp.payer==='彼氏' ? NAMES.bf : exp.payer==='彼女' ? NAMES.gf : exp.payer);
-      const subParts = [esc(exp.category), payerName];
+      const subParts = [esc(exp.category), esc(payerName(exp.payer))];
       if (exp.isRecurring) subParts.push('<span style="color:var(--accent)">固定費</span>');
       const inner = `<div class="list-card${mode==='readonly'?' standalone-card':''}" id="card-${exp.id}">
         <div class="list-card-icon">${c.emoji?`<span style="font-size:18px;line-height:1">${esc(c.emoji)}</span>`:`<i class="fa-regular ${esc(c.icon)}" style="color:${esc(c.color)}"></i>`}</div>
@@ -1995,9 +2017,7 @@
         msgEl.textContent=`✅ ${NAMES.bf}と${NAMES.gf}の支払いは均等です！`;
         msgEl.className='settle-message even'; btn.disabled=false;
       } else {
-        const fromName = s.from==='彼氏' ? NAMES.bf : NAMES.gf;
-        const toName   = s.to  ==='彼氏' ? NAMES.bf : NAMES.gf;
-        msgEl.textContent=`${fromName} が ${toName} に ${fmt(s.owe)} 渡す`;
+        msgEl.textContent=settleMessage(s);
         msgEl.className='settle-message'; btn.disabled=false;
       }
 
@@ -2049,16 +2069,12 @@
         recurByDate[e.date] = (recurByDate[e.date] || 0) + e.amount;
       });
 
-      // 当月のみ: 未来の固定費予定を recurringExpenses 定義から投影
+      // 当月のみ: まだレコードになっていない固定費の予定を表示する（削除したものは除く）
       if (isCurrentMonth) {
-        const recurRecordDates = new Set(Object.keys(recurByDate));
+        const recIds = new Set(r.map(e => e.id).concat(skippedRecurring));
         recurringExpenses.forEach(re => {
-          re.daysOfMonth.forEach(day => {
-            if (day > lastDate) return;
-            const ds = `${monthStr}-${String(day).padStart(2, '0')}`;
-            if (!recurRecordDates.has(ds)) {
-              recurByDate[ds] = (recurByDate[ds] || 0) + re.amount;
-            }
+          recurringOccurrences(re, year, month).forEach(({ id, date }) => {
+            if (!recIds.has(id)) recurByDate[date] = (recurByDate[date] || 0) + re.amount;
           });
         });
       }
@@ -2079,9 +2095,7 @@
       }
       document.getElementById('calendarGrid').innerHTML = cells;
 
-      const total = r.reduce((s, e) => s + e.amount, 0);
-      const bf = r.filter(e => e.payer === '彼氏').reduce((s, e) => s + e.amount, 0);
-      const gf = r.filter(e => e.payer === '彼女').reduce((s, e) => s + e.amount, 0);
+      const { bf, gf, total } = sumByPayer(r);
       document.getElementById('calTotal').textContent = fmt(total);
       document.getElementById('calBf').textContent    = fmt(bf);
       document.getElementById('calGf').textContent    = fmt(gf);
@@ -2130,54 +2144,88 @@
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
        追加 / 削除（Firestore 書き込み）
        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+    function flashSubmitButton(label) {
+      const btn = document.getElementById('submitBtn');
+      btn.classList.add('success');
+      btn.innerHTML = `<i class="fa-solid fa-check"></i> ${label}`;
+      setTimeout(() => { btn.classList.remove('success'); btn.innerHTML = '<i class="fa-solid fa-plus"></i> 支出を追加'; }, 900);
+    }
+
+    // Firestore の書き込みは、オフラインだとサーバーに届くまで完了しない（端末には保存され、通信が戻ると自動で送られる）。
+    // 3秒待っても完了しないときは「送信待ち」として扱い、画面を固めない。戻り値: 送信待ちなら true
+    async function writeOrQueue(promise) {
+      let queued = false;
+      const timer = new Promise(res => setTimeout(() => { queued = true; res(); }, 3000));
+      await Promise.race([promise, timer]);
+      if (queued) promise.catch(e => { console.error('queued write failed:', e); showToast('保存できませんでした'); });
+      return queued;
+    }
+
+    let submitting = false;
     async function handleSubmit() {
-      if (!isFixedMode) {
-        // ── 通常支出 ──
-        const date   = document.getElementById('inputDate').value;
-        const amtRaw = document.getElementById('inputAmount').value;
-        const memo   = document.getElementById('inputMemo').value.trim();
-        if (!date) { alert('日付を選択してください。'); return; }
-        const amount = parseInt(amtRaw, 10);
-        if (!amtRaw || isNaN(amount) || amount <= 0) { alert('金額を正しく入力してください。'); return; }
+      if (submitting) return;
+      const amtRaw = document.getElementById('inputAmount').value;
+      const memo   = document.getElementById('inputMemo').value.trim();
+      const amount = parseInt(amtRaw, 10);
+      if (!selCategory || !CAT[selCategory]) { alert('カテゴリを選択してください。カテゴリがない場合は＋から追加してください。'); return; }
+      if (!amtRaw || isNaN(amount) || amount <= 0) { alert('金額を正しく入力してください。'); return; }
 
-        document.getElementById('inputAmount').value = '';
-        document.getElementById('inputMemo').value   = '';
-        const btn = document.getElementById('submitBtn');
-        btn.classList.add('success');
-        btn.innerHTML = '<i class="fa-solid fa-check"></i> 追加しました！';
-        setTimeout(() => { btn.classList.remove('success'); btn.innerHTML = '<i class="fa-solid fa-plus"></i> 支出を追加'; }, 900);
-        showToast('✨ 追加しました！', 'coral');
-        await writeExpense({ id: genId(), date, category: selCategory, amount, payer: selPayer, memo });
-      } else {
-        // ── 固定費 ──
-        const amtRaw = document.getElementById('inputAmount').value;
-        const memo   = document.getElementById('inputMemo').value.trim();
-        const amount = parseInt(amtRaw, 10);
-        if (!amtRaw || isNaN(amount) || amount <= 0) { alert('金額を正しく入力してください。'); return; }
-
-        const days = Array.from(document.querySelectorAll('.fixed-day-sel')).map(s => parseInt(s.value));
-        const daysOfMonth = [...new Set(days)].sort((a, b) => a - b);
-
-        // 通常支出と同じタイミングでUIリセット・アニメーション（await前）
-        document.getElementById('inputAmount').value = '';
-        document.getElementById('inputMemo').value   = '';
-        selectExpenseType('normal', document.getElementById('typeBtnNormal'));
-        const btn = document.getElementById('submitBtn');
-        btn.classList.add('success');
-        btn.innerHTML = '<i class="fa-solid fa-check"></i> 登録しました！';
-        setTimeout(() => { btn.classList.remove('success'); btn.innerHTML = '<i class="fa-solid fa-plus"></i> 支出を追加'; }, 900);
-
-        // バックグラウンドでFirestoreに保存
-        recurringExpenses.push({ id: genId(), category: selCategory, amount, payer: selPayer, memo, daysOfMonth });
-        saveRecurringToFirestore()
-          .then(() => createCurrentMonthRecurring())
-          .then(() => { renderRecurringList(); showToast('固定費を登録しました'); })
-          .catch(() => showToast('保存エラーが発生しました'));
+      const btn = document.getElementById('submitBtn');
+      submitting = true; btn.disabled = true;
+      const amountEl = document.getElementById('inputAmount'), memoEl = document.getElementById('inputMemo');
+      const sentAmount = amountEl.value, sentMemo = memoEl.value;
+      try {
+        if (!isFixedMode) {
+          // ── 通常支出 ──
+          const date = document.getElementById('inputDate').value;
+          if (!date) { alert('日付を選択してください。'); return; }
+          if (date > endOfMonthLocal()) { alert('来月以降の日付は選べません。'); return; }
+          const exp = { id: genId(), date, category: selCategory, amount, payer: selPayer, memo };
+          const monthKey = date.slice(0, 7);
+          if (monthKey < getMonth()) {
+            // 過去の月の支出は、その月のアーカイブに未精算として追加する
+            await appendToArchive(monthKey, [{ ...exp, settled: false, createdAt: firebase.firestore.Timestamp.now() }]);
+            showToast(`${monthLabel(monthKey)}のアーカイブに追加しました`, 'coral');
+            checkPrevMonthCarryover();
+          } else {
+            const queued = await writeOrQueue(writeExpense(exp));
+            showToast(queued ? 'オフラインのため、通信が戻ったら保存されます' : '追加しました', 'coral');
+          }
+          flashSubmitButton('追加しました');
+        } else {
+          // ── 固定費 ──
+          const days = Array.from(document.querySelectorAll('.fixed-day-sel')).map(s => parseInt(s.value));
+          const daysOfMonth = [...new Set(days)].sort((a, b) => a - b);
+          const next = [...recurringExpenses, { id: genId(), category: selCategory, amount, payer: selPayer, memo, daysOfMonth }];
+          const queued = await writeOrQueue(db.doc(sRef()).set({ recurringExpenses: next }, { merge: true }));
+          recurringExpenses = next;
+          if (!queued) await writeOrQueue(createCurrentMonthRecurring());
+          renderRecurringList(); renderCalendar();
+          selectExpenseType('normal', document.getElementById('typeBtnNormal'));
+          flashSubmitButton('登録しました');
+          showToast(queued ? 'オフラインのため、通信が戻ったら保存されます' : '固定費を登録しました');
+        }
+        // 保存に成功したときだけ入力を消す。保存を待つ間に次の入力が始まっていたら、それは消さない
+        if (amountEl.value === sentAmount && memoEl.value === sentMemo) {
+          amountEl.value = ''; memoEl.value = '';
+        }
+      } catch (e) {
+        console.error('handleSubmit error:', e);
+        showToast('保存できませんでした。通信状態を確認してもう一度お試しください');
+      } finally {
+        submitting = false; btn.disabled = false;
       }
     }
 
     async function deleteExpense(id) {
       if (!confirm('この支出を削除しますか？')) return;
+      const exp = expenses.find(e => e.id === id);
+      if (exp && exp.isRecurring) {
+        // 固定費から自動で作られた支出は、削除したことを記録して次回の自動生成で復活させない
+        skippedRecurring = [...new Set([...skippedRecurring, id])];
+        db.doc(sRef()).set({ skippedRecurring: firebase.firestore.FieldValue.arrayUnion(id) }, { merge: true })
+          .catch(e => console.error('skippedRecurring save error:', e));
+      }
       const wrap = document.getElementById('listContainer')?.querySelector(`[data-id="${id}"]`);
       if (wrap) {
         const h = wrap.offsetHeight;
@@ -2290,11 +2338,9 @@
       btn.disabled = true;
       startSettleAnimation(s);
 
-      const fromName = s.from==='彼氏' ? NAMES.bf : NAMES.gf;
-      const toName   = s.to  ==='彼氏' ? NAMES.bf : NAMES.gf;
       const memo = s.even
         ? `精算完了：${NAMES.bf}と${NAMES.gf}の支払いは均等でした`
-        : `精算完了：${fromName}が${toName}に${fmt(s.owe)}を受け渡し`;
+        : `精算完了：${payerName(s.from)}が${payerName(s.to)}に${fmt(s.owe)}を受け渡し`;
 
       try {
         // 「精算済みにする」と「精算レコードの追加」を1つのバッチで書き、どちらか片方だけ残らないようにする
@@ -2320,40 +2366,29 @@
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
        前月持ち越し精算
        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+    // 未精算が残っている過去月をすべて探し、古い月から1か月ずつ表示する
     async function checkPrevMonthCarryover() {
       try {
         const snap = await db.collection(sRef('archives')).get();
-        const sorted = snap.docs.sort((a, b) => b.id.localeCompare(a.id));
-        for (const doc of sorted) {
-          const data = doc.data().expenses || [];
-          const unsettled = data.filter(e => !e.isSettlement && !e.settled);
-          if (unsettled.length > 0) {
-            const bf = unsettled.filter(e => e.payer === '彼氏').reduce((s,e) => s+e.amount, 0);
-            const gf = unsettled.filter(e => e.payer === '彼女').reduce((s,e) => s+e.amount, 0);
-            const diff = Math.abs(bf-gf), owe = Math.round(diff/2);
-            carryoverData = {
-              bf, gf, owe,
-              from: bf > gf ? '彼女' : '彼氏',
-              to:   bf > gf ? '彼氏' : '彼女',
-              even: diff === 0,
-              monthKey: doc.id,
-              expenses: unsettled
-            };
-            return;
-          }
-        }
-        carryoverData = null;
+        const pending = snap.docs
+          .map(doc => ({ monthKey: doc.id, expenses: unsettledReal(doc.data().expenses || []) }))
+          .filter(m => m.expenses.length > 0)
+          .sort((a, b) => a.monthKey.localeCompare(b.monthKey));
+        carryoverData = pending.length
+          ? { ...settleOf(pending[0].expenses), ...pending[0], remaining: pending.length - 1 }
+          : null;
       } catch (e) {
         carryoverData = null;
       }
+      renderCarryoverCard();
     }
 
     function renderCarryoverCard() {
       const card = document.getElementById('carryoverCard');
       if (!carryoverData) { card.style.display = 'none'; return; }
       card.style.display = '';
-      const [y, m] = carryoverData.monthKey.split('-');
-      document.getElementById('carryoverTitle').textContent      = `${+y}年${+m}月分の未精算`;
+      const more = carryoverData.remaining > 0 ? `（ほかに${carryoverData.remaining}か月分）` : '';
+      document.getElementById('carryoverTitle').textContent      = `${monthLabel(carryoverData.monthKey)}分の未精算${more}`;
       document.getElementById('carryoverLabelBf').textContent    = `${NAMES.bf}が支払った`;
       document.getElementById('carryoverLabelGf').textContent    = `${NAMES.gf}が支払った`;
       document.getElementById('carryoverBf').textContent         = fmt(carryoverData.bf);
@@ -2363,9 +2398,7 @@
         msgEl.textContent = `✅ ${NAMES.bf}と${NAMES.gf}の支払いは均等です`;
         msgEl.className = 'settle-message even';
       } else {
-        const fromName = carryoverData.from === '彼氏' ? NAMES.bf : NAMES.gf;
-        const toName   = carryoverData.to   === '彼氏' ? NAMES.bf : NAMES.gf;
-        msgEl.textContent = `${fromName} が ${toName} に ${fmt(carryoverData.owe)} 渡す`;
+        msgEl.textContent = settleMessage(carryoverData);
         msgEl.className = 'settle-message';
       }
     }
@@ -2385,11 +2418,8 @@
           updated.push(record);
           tx.set(ref, { expenses: updated }, { merge: true });
         });
-        if (carryoverData && carryoverData.monthKey === monthKey) {
-          carryoverData = null;
-          renderCarryoverCard();
-        }
         showToast('精算完了しました');
+        await checkPrevMonthCarryover(); // 次に古い未精算月があれば表示する
       } catch (err) {
         stopSettleAnimation();
         showToast('エラーが発生しました');
@@ -2410,17 +2440,10 @@
       try {
         const snap = await db.doc(sRef(`archives/${monthKey}`)).get();
         const data = snap.exists ? snap.data().expenses || [] : [];
-        const unsettled = data.filter(e => !e.isSettlement && !e.settled);
+        const unsettled = unsettledReal(data);
         if (!unsettled.length) { showToast('精算済みです'); return; }
-        const bf = unsettled.filter(e => e.payer === '彼氏').reduce((s,e) => s+e.amount, 0);
-        const gf = unsettled.filter(e => e.payer === '彼女').reduce((s,e) => s+e.amount, 0);
-        const diff = Math.abs(bf-gf), owe = Math.round(diff/2);
-        const from = bf > gf ? '彼女' : '彼氏';
-        const to   = bf > gf ? '彼氏' : '彼女';
-        const even = diff === 0;
-        const [y, m] = monthKey.split('-');
-        if (!confirm(`${+y}年${+m}月の未精算分を精算しますか？`)) return;
-        await _archiveSettle(monthKey, unsettled, { bf, gf, owe, from, to, even });
+        if (!confirm(`${monthLabel(monthKey)}の未精算分を精算しますか？`)) return;
+        await _archiveSettle(monthKey, unsettled, settleOf(unsettled));
         setTimeout(() => openArchiveMonth(monthKey), 500);
       } catch (err) {
         showToast('エラーが発生しました');
@@ -2456,9 +2479,7 @@
         el.innerHTML = docs.map(doc => {
           const data = doc.data().expenses || [];
           const r = data.filter(e => !e.isSettlement);
-          const tot = r.reduce((s, e) => s + e.amount, 0);
-          const bf  = r.filter(e => e.payer === '彼氏').reduce((s, e) => s + e.amount, 0);
-          const gf  = r.filter(e => e.payer === '彼女').reduce((s, e) => s + e.amount, 0);
+          const { bf, gf, total: tot } = sumByPayer(r);
           const [y, m] = doc.id.split('-');
           return `<div class="archive-month-card" onclick="openArchiveMonth('${doc.id}')">
             <div class="archive-month-icon"><i class="fa-solid fa-calendar-days"></i></div>
@@ -2487,28 +2508,22 @@
 
       try {
         const snap = await db.doc(sRef(`archives/${monthKey}`)).get();
-        const data = snap.exists ? snap.data().expenses || [] : [];
+        const data = sortExpenses(snap.exists ? (snap.data().expenses || []).slice() : []);
 
         const r = data.filter(e => !e.isSettlement);
         const unsettled = r.filter(e => !e.settled);
         document.getElementById('archiveSettleWrap').style.display = unsettled.length > 0 ? '' : 'none';
-        const total = r.reduce((s, e) => s + e.amount, 0);
-        const bf    = r.filter(e => e.payer === '彼氏').reduce((s, e) => s + e.amount, 0);
-        const gf    = r.filter(e => e.payer === '彼女').reduce((s, e) => s + e.amount, 0);
+        const s = settleOf(r);
+        const { bf, gf, total } = s;
 
         document.getElementById('archiveTotal').textContent = fmt(total);
         document.getElementById('archiveBf').textContent    = fmt(bf);
         document.getElementById('archiveGf').textContent    = fmt(gf);
 
-        const diff = Math.abs(bf - gf), owe = Math.round(diff / 2);
         const msgEl = document.getElementById('archiveSettleMsg');
-        if      (total === 0) { msgEl.textContent = '支出データがありません';                   msgEl.className = 'settle-result-msg empty'; }
-        else if (diff  === 0) { msgEl.textContent = '✅ ふたりの支払いは均等でした';            msgEl.className = 'settle-result-msg even'; }
-        else {
-          const from=bf>gf?'彼女':'彼氏', to=bf>gf?'彼氏':'彼女';
-          const fn=from==='彼氏'?NAMES.bf:NAMES.gf, tn=to==='彼氏'?NAMES.bf:NAMES.gf;
-          msgEl.textContent=`${fn} が ${tn} に ${fmt(owe)} 渡す`; msgEl.className='settle-result-msg';
-        }
+        if      (total === 0) { msgEl.textContent = '支出データがありません';        msgEl.className = 'settle-result-msg empty'; }
+        else if (s.even)      { msgEl.textContent = 'ふたりの支払いは均等でした';    msgEl.className = 'settle-result-msg even'; }
+        else                  { msgEl.textContent = settleMessage(s);                msgEl.className = 'settle-result-msg'; }
 
         renderChartSection('archive', r, total);
 
@@ -2561,8 +2576,7 @@
     async function onLoginSuccess() {
       // まずデフォルト値でUIを初期化（設定は config リスナーが届き次第反映される）
       initDefaultCategories();
-      document.getElementById('inputDate').value        = todayLocal();
-      document.getElementById('headerMonth').textContent = new Date().toLocaleDateString('ja-JP', {year:'numeric', month:'long'});
+      refreshDateUI();
       prevVals.total = 0;
       renderCatGrid();
       renderFilterCatOptions();
@@ -2577,8 +2591,29 @@
       runStartupTasks();
     }
 
+    // 今日の日付に合わせて、ヘッダーの月・日付入力・カレンダーの表示月を更新する
+    function refreshDateUI() {
+      const now = new Date();
+      const input = document.getElementById('inputDate');
+      input.max   = endOfMonthLocal();
+      input.value = todayLocal();
+      document.getElementById('headerMonth').textContent = now.toLocaleDateString('ja-JP', {year:'numeric', month:'long'});
+      calViewYear = now.getFullYear(); calViewMonth = now.getMonth();
+    }
+
+    // アプリを開いたまま日付が変わった場合（ホーム画面アプリは開きっぱなしになりやすい）、
+    // 画面に戻ってきたときに起動時と同じ後処理をやり直す
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || !currentUser || !lastActiveDate) return;
+      if (todayLocal() === lastActiveDate) return;
+      refreshDateUI();
+      renderHome();
+      runStartupTasks();
+    });
+
     // 起動時の後処理: 過去月のアーカイブ → 今月の固定費の生成 → 前月持ち越しの確認
     async function runStartupTasks() {
+      lastActiveDate = todayLocal();
       const uid = currentUser.uid;
       const stillSameUser = () => currentUser && currentUser.uid === uid;
       try {
@@ -2586,6 +2621,14 @@
         if (!stillSameUser()) return;
         const d = configSnap.exists ? configSnap.data() : {};
         if (Array.isArray(d.recurringExpenses)) recurringExpenses = d.recurringExpenses;
+        if (Array.isArray(d.skippedRecurring)) {
+          // 今月分以外の記録は不要なので整理する
+          const m = getMonth();
+          skippedRecurring = d.skippedRecurring.filter(id => id.includes(`_${m}-`));
+          if (skippedRecurring.length !== d.skippedRecurring.length) {
+            await db.doc(sRef()).set({ skippedRecurring }, { merge: true });
+          }
+        }
 
         // 今月より前の日付の支出をアーカイブへ移す（固定費を生成する前に実行）
         const current = await archivePastMonths();
