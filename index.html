@@ -509,6 +509,14 @@
       padding: 24px;
     }
     .login-screen.hidden { display: none; }
+    /* 起動中（ログイン状態の確認中）に出す画面 */
+    .boot-screen {
+      position: fixed; inset: 0; z-index: 600;
+      background: var(--bg);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 16px; color: var(--sub); font-size: 13px;
+    }
+    .boot-screen.hidden { display: none; }
     .login-card {
       width: 100%; max-width: 360px;
       background: var(--surface); border-radius: 24px;
@@ -529,6 +537,7 @@
     .login-app-name { font-size: 18px; font-weight: 600; color: var(--text); }
     .login-subtitle { font-size: 12px; color: var(--sub); }
     .login-group { margin-bottom: 14px; }
+    .login-group.hidden { display: none; }
     .login-label {
       display: block; font-size: 11px; font-weight: 600; color: var(--sub);
       text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 7px;
@@ -554,6 +563,10 @@
     }
     .btn-login:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-login:active:not(:disabled) { transform: scale(0.98); }
+    .btn-login-switch {
+      width: 100%; margin-top: 12px; padding: 12px; background: none; border: none;
+      font-family: 'Noto Sans JP', sans-serif; font-size: 13px; color: var(--primary); cursor: pointer;
+    }
     .login-note {
       font-size: 11px; color: var(--sub); text-align: center; margin-top: 16px; line-height: 1.7;
     }
@@ -666,13 +679,19 @@
 </head>
 <body>
 
-  <!-- ログイン画面 -->
-  <div class="login-screen" id="loginScreen">
+  <!-- 起動中の画面（ログイン状態を確認している間に表示） -->
+  <div class="boot-screen" id="bootScreen">
+    <div class="login-logo-badge"><i class="fa-regular fa-heart"></i></div>
+    <div><i class="fa-solid fa-spinner fa-spin"></i> 読み込み中…</div>
+  </div>
+
+  <!-- ログイン画面（未ログインと確定したときだけ表示） -->
+  <div class="login-screen hidden" id="loginScreen">
     <div class="login-card">
       <div class="login-logo-wrap">
         <div class="login-logo-badge"><i class="fa-regular fa-heart"></i></div>
         <div class="login-app-name">ふたりの家計簿</div>
-        <div class="login-subtitle">共有コードとパスワードでログイン</div>
+        <div class="login-subtitle" id="loginSubtitle">共有コードとパスワードでログイン</div>
       </div>
       <div class="login-group">
         <label class="login-label">共有コード</label>
@@ -682,12 +701,18 @@
       <div class="login-group">
         <label class="login-label">パスワード（6文字以上）</label>
         <input type="password" id="loginPass" class="login-input" placeholder="••••••••"
-               autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+               autocomplete="current-password" onkeydown="if(event.key==='Enter')submitAuth()">
+      </div>
+      <div class="login-group hidden" id="loginPass2Group">
+        <label class="login-label">パスワード（確認）</label>
+        <input type="password" id="loginPass2" class="login-input" placeholder="••••••••"
+               autocomplete="new-password" onkeydown="if(event.key==='Enter')submitAuth()">
       </div>
       <div class="login-error" id="loginError"></div>
-      <button class="btn-login" id="loginBtn" onclick="doLogin()">
-        <i class="fa-solid fa-right-to-bracket"></i> ログイン / 新規作成
+      <button class="btn-login" id="loginBtn" onclick="submitAuth()">
+        <i class="fa-solid fa-right-to-bracket"></i> ログイン
       </button>
+      <button class="btn-login-switch" id="loginSwitch" onclick="toggleAuthMode()">はじめて使う方は新規作成</button>
       <p class="login-note">
         同じコードとパスワードをパートナーと共有すると<br>リアルタイムでデータが同期されます
       </p>
@@ -1092,8 +1117,6 @@
       firebase.initializeApp(window.FIREBASE_CONFIG);
       db   = firebase.firestore();
       auth = firebase.auth();
-      // ログイン状態を端末に保存し、再訪問時は自動ログインする
-      auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
       // オフライン永続化（複数タブ対応）
       db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
     }
@@ -1107,55 +1130,74 @@
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
        認証
        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-    async function doLogin() {
-      const code  = document.getElementById('loginCode').value.trim().toLowerCase();
-      const pass  = document.getElementById('loginPass').value;
-      const errEl = document.getElementById('loginError');
-      const btn   = document.getElementById('loginBtn');
+    // 'login'（既存アカウントのみ）/ 'create'（新規作成）
+    let authMode = 'login';
+    const AUTH_TEXT = {
+      login:  { sub: '共有コードとパスワードでログイン', sw: 'はじめて使う方は新規作成',
+                btn: '<i class="fa-solid fa-right-to-bracket"></i> ログイン', busy: 'ログイン中...', ac: 'current-password' },
+      create: { sub: '新しい家計簿を作成', sw: 'すでにコードがある方はログイン',
+                btn: '<i class="fa-solid fa-user-plus"></i> 新規作成', busy: '作成中...', ac: 'new-password' },
+    };
 
-      errEl.classList.remove('show');
-      if (!code) { errEl.textContent = '共有コードを入力してください'; errEl.classList.add('show'); return; }
-      if (!/^[a-z0-9_-]+$/.test(code)) { errEl.textContent = '共有コードは英数字・ハイフン・アンダースコアのみ使えます'; errEl.classList.add('show'); return; }
-      if (pass.length < 6) { errEl.textContent = 'パスワードは6文字以上で入力してください'; errEl.classList.add('show'); return; }
+    function setAuthMode(mode) {
+      authMode = mode;
+      const t = AUTH_TEXT[mode];
+      document.getElementById('loginSubtitle').textContent = t.sub;
+      document.getElementById('loginSwitch').textContent   = t.sw;
+      document.getElementById('loginPass').autocomplete    = t.ac;
+      document.getElementById('loginPass2Group').classList.toggle('hidden', mode !== 'create');
+      document.getElementById('loginPass2').value = '';
+      hideLoginError();
+      setLoginBusy(false);
+    }
+    function toggleAuthMode() { setAuthMode(authMode === 'login' ? 'create' : 'login'); }
+
+    function setLoginBusy(busy) {
+      const btn = document.getElementById('loginBtn');
+      btn.disabled = busy;
+      btn.innerHTML = busy ? `<i class="fa-solid fa-spinner fa-spin"></i> ${AUTH_TEXT[authMode].busy}` : AUTH_TEXT[authMode].btn;
+    }
+    function showLoginError(msg) {
+      const el = document.getElementById('loginError');
+      el.textContent = msg; el.classList.add('show');
+    }
+    function hideLoginError() { document.getElementById('loginError').classList.remove('show'); }
+
+    function authErrorMessage(err) {
+      switch (err.code) {
+        case 'auth/invalid-credential':
+        case 'auth/invalid-login-credentials':
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':       return '共有コードかパスワードが違います';
+        case 'auth/email-already-in-use': return 'この共有コードはすでに使われています。ログインしてください';
+        case 'auth/weak-password':        return 'パスワードは6文字以上で入力してください';
+        case 'auth/too-many-requests':    return '試行回数が多すぎます。しばらく待ってからお試しください';
+        case 'auth/network-request-failed': return 'ネットワークエラーが発生しました。接続を確認してください';
+        default: return `エラーが発生しました（${err.code || err.message}）`;
+      }
+    }
+
+    async function submitAuth() {
+      const code = document.getElementById('loginCode').value.trim().toLowerCase();
+      const pass = document.getElementById('loginPass').value;
+      hideLoginError();
+      if (!code) return showLoginError('共有コードを入力してください');
+      if (!/^[a-z0-9_-]+$/.test(code)) return showLoginError('共有コードは英数字・ハイフン・アンダースコアのみ使えます');
+      if (pass.length < 6) return showLoginError('パスワードは6文字以上で入力してください');
+      if (authMode === 'create') {
+        if (pass !== document.getElementById('loginPass2').value) return showLoginError('確認用のパスワードが一致しません');
+        if (!confirm(`共有コード「${code}」で新しい家計簿を作成しますか？\nパートナーにも同じコードとパスワードを伝えてください。`)) return;
+      }
 
       const email = `kakeibo_${code}@shared.local`;
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ログイン中...';
-
+      setLoginBusy(true);
       try {
-        await auth.signInWithEmailAndPassword(email, pass);
-        // onAuthStateChanged が後続処理を行う
-      } catch (signInErr) {
-        if (signInErr.code === 'auth/user-not-found' || signInErr.code === 'auth/invalid-credential') {
-          // 新規作成を試みる
-          try {
-            await auth.createUserWithEmailAndPassword(email, pass);
-          } catch (createErr) {
-            let msg = 'エラーが発生しました';
-            if (createErr.code === 'auth/email-already-in-use') msg = 'パスワードが間違っています';
-            else if (createErr.code === 'auth/weak-password')   msg = 'パスワードは6文字以上で入力してください';
-            else if (createErr.code === 'auth/network-request-failed') msg = 'ネットワークエラーが発生しました';
-            errEl.textContent = msg;
-            errEl.classList.add('show');
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> ログイン / 新規作成';
-          }
-        } else if (signInErr.code === 'auth/wrong-password') {
-          errEl.textContent = 'パスワードが間違っています';
-          errEl.classList.add('show');
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> ログイン / 新規作成';
-        } else if (signInErr.code === 'auth/network-request-failed') {
-          errEl.textContent = 'ネットワークエラーが発生しました。接続を確認してください';
-          errEl.classList.add('show');
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> ログイン / 新規作成';
-        } else {
-          errEl.textContent = signInErr.message || signInErr.code;
-          errEl.classList.add('show');
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> ログイン / 新規作成';
-        }
+        if (authMode === 'login') await auth.signInWithEmailAndPassword(email, pass);
+        else                      await auth.createUserWithEmailAndPassword(email, pass);
+        // 以降は onAuthStateChanged が処理する
+      } catch (err) {
+        showLoginError(authErrorMessage(err));
+        setLoginBusy(false);
       }
     }
 
@@ -1180,18 +1222,24 @@
       chartData.home = null; chartData.archive = null;
       document.querySelectorAll('#payerBtnBf, #payerBtnGf').forEach(b => b.classList.remove('active'));
       document.getElementById('payerBtnBf').classList.add('active');
+      // 次にログインしたときはホームから始める
+      document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-home'));
+      document.querySelectorAll('.tab-item').forEach(t => t.classList.toggle('active', t.id === 'tab-home'));
+      document.getElementById('archiveListView').style.display   = '';
+      document.getElementById('archiveDetailView').style.display = 'none';
     }
 
     function showLoginScreen() {
+      document.getElementById('bootScreen').classList.add('hidden');
       document.getElementById('loginScreen').classList.remove('hidden');
       document.getElementById('syncDot').style.display  = 'none';
       document.getElementById('logoutBtn').style.display = 'none';
-      const btn = document.getElementById('loginBtn');
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> ログイン / 新規作成';
+      document.getElementById('loginPass').value = '';
+      setAuthMode('login');
     }
 
     function hideLoginScreen() {
+      document.getElementById('bootScreen').classList.add('hidden');
       document.getElementById('loginScreen').classList.add('hidden');
       document.getElementById('syncDot').style.display  = '';
       document.getElementById('logoutBtn').style.display = '';
@@ -1213,6 +1261,8 @@
 
     function setupListeners() {
       let firstSnapshot = true;
+      // 通常はキャッシュからすぐ最初のスナップショットが届く。届かない場合でも起動画面のままにしない
+      setTimeout(() => { if (firstSnapshot && currentUser) { firstSnapshot = false; hideLoginScreen(); renderHome(); } }, 4000);
       // orderBy を使わず全件取得 → serverTimestamp pending 問題を回避
       _unsubExpenses = db.collection(sRef('expenses'))
         .onSnapshot(snap => {
@@ -1330,8 +1380,8 @@
       }
       if (!CAT[selCategory]) selCategory = entries[0][0];
       grid.innerHTML = entries.map(([name, c]) =>
-        `<button class="cat-btn${selCategory === name ? ' active' : ''}" style="--cat-c:${c.color}" data-cat="${esc(name)}" onclick="selectCat(this.dataset.cat,this)">
-          <span class="cat-btn-icon">${c.emoji || '🏷️'}</span>
+        `<button class="cat-btn${selCategory === name ? ' active' : ''}" style="--cat-c:${esc(c.color)}" data-cat="${esc(name)}" onclick="selectCat(this.dataset.cat,this)">
+          <span class="cat-btn-icon">${esc(c.emoji || '🏷️')}</span>
           <span class="cat-btn-name">${esc(name)}</span>
         </button>`
       ).join('');
@@ -1393,7 +1443,7 @@
       }
       el.innerHTML = entries.map(([name, c]) =>
         `<div class="modal-cat-item">
-          <div style="width:28px;height:28px;border-radius:8px;background:${c.color};display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">${c.emoji||'🏷️'}</div>
+          <div style="width:28px;height:28px;border-radius:8px;background:${esc(c.color)};display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">${esc(c.emoji||'🏷️')}</div>
           <span class="modal-cat-name">${esc(name)}</span>
           <button class="modal-cat-del" data-name="${esc(name)}" onclick="deleteCategoryModal(this.dataset.name)" aria-label="削除">
             <i class="fa-solid fa-xmark"></i>
@@ -1466,19 +1516,20 @@
     // 今月より前の日付の支出を、日付の月のアーカイブへ移す。
     // アーカイブに書いた id だけを削除するので、途中でパートナーが追加した支出は消えない。
     // 追記→削除の順なので、途中で失敗しても次回の実行で続きから処理される。
+    // 戻り値: アーカイブ後に残った（今月以降の）支出。失敗時は null
     async function archivePastMonths() {
       try {
         const cur = getMonth();
         const snap = await db.collection(sRef('expenses')).get();
-        const byMonth = {};
+        const byMonth = {}, current = [];
         snap.docs.forEach(d => {
           const e = { id: d.id, ...d.data() };
           const m = (e.date || '').slice(0, 7);
-          if (!m || m >= cur) return;
+          if (!m || m >= cur) { current.push(e); return; }
           (byMonth[m] = byMonth[m] || []).push(e);
         });
         const months = Object.keys(byMonth);
-        if (!months.length) return;
+        if (!months.length) return current;
         const moved = new Set();
         for (const m of months) {
           await appendToArchive(m, byMonth[m]);
@@ -1488,8 +1539,10 @@
         }
         expenses = expenses.filter(e => !moved.has(e.id));
         showToast('過去の月のデータをアーカイブしました');
+        return current;
       } catch (e) {
         console.warn('archivePastMonths error:', e);
+        return null;
       }
     }
 
@@ -1585,14 +1638,15 @@
     async function saveRecurringToFirestore() {
       await db.doc(sRef()).set({ recurringExpenses }, { merge: true });
     }
-    async function createCurrentMonthRecurring() {
+    // existing: サーバー上に今ある支出の一覧（すでにある固定費レコードを上書きしないために使う）
+    async function createCurrentMonthRecurring(existing = expenses) {
       if (!recurringExpenses.length) return;
       const now = new Date();
       const today = now.getDate();
       const year  = now.getFullYear();
       const month = now.getMonth();
       const monthStr = `${year}-${String(month+1).padStart(2,'0')}`;
-      const existingIds = new Set(expenses.filter(e=>e.isRecurring).map(e=>e.id));
+      const existingIds = new Set(existing.map(e => e.id));
       const batch = db.batch();
       const newRecs = [];
       recurringExpenses.forEach(re => {
@@ -1635,7 +1689,7 @@
         const daysStr = re.daysOfMonth.map(d => `${d}日`).join('・');
         const payerName = re.payer === '彼氏' ? NAMES.bf : NAMES.gf;
         return `<div class="recurring-item">
-          <div style="width:28px;height:28px;border-radius:8px;background:${c.color};display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0">${c.emoji||'🏷️'}</div>
+          <div style="width:28px;height:28px;border-radius:8px;background:${esc(c.color)};display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0">${esc(c.emoji||'🏷️')}</div>
           <div style="flex:1;min-width:0">
             <div style="font-size:13px;font-weight:700">${esc(re.category)}${re.memo ? ' · '+esc(re.memo) : ''}</div>
             <div style="font-size:11px;color:var(--sub);margin-top:2px">毎月 ${daysStr} · ${fmt(re.amount)} · ${esc(payerName)}</div>
@@ -1794,11 +1848,11 @@
     /* mode: 'swipe'（一覧タブ、スワイプ削除あり） / 'readonly'（ホーム最近の支出・アーカイブ） */
     function listCardHTML(exp, mode='swipe') {
       const c = CAT[exp.category]||{color:'#999',icon:'fa-circle'};
-      const payerName = exp.payer==='彼氏' ? NAMES.bf : exp.payer==='彼女' ? NAMES.gf : esc(exp.payer);
+      const payerName = esc(exp.payer==='彼氏' ? NAMES.bf : exp.payer==='彼女' ? NAMES.gf : exp.payer);
       const subParts = [esc(exp.category), payerName];
       if (exp.isRecurring) subParts.push('<span style="color:var(--accent)">固定費</span>');
       const inner = `<div class="list-card${mode==='readonly'?' standalone-card':''}" id="card-${exp.id}">
-        <div class="list-card-icon">${c.emoji?`<span style="font-size:18px;line-height:1">${c.emoji}</span>`:`<i class="fa-regular ${c.icon}" style="color:${c.color}"></i>`}</div>
+        <div class="list-card-icon">${c.emoji?`<span style="font-size:18px;line-height:1">${esc(c.emoji)}</span>`:`<i class="fa-regular ${esc(c.icon)}" style="color:${esc(c.color)}"></i>`}</div>
         <div class="list-card-body">
           <div class="list-card-title">${exp.memo?esc(exp.memo):esc(exp.category)}</div>
           <div class="list-card-sub">${subParts.join(' ・ ')}</div>
@@ -1862,7 +1916,7 @@
           const c = CAT[e.category] || { color: '#999', emoji: '🏷️' };
           const pName = e.payer === '彼氏' ? bfName : e.payer === '彼女' ? gfName : esc(e.payer);
           return `<div style="display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--border)">
-            <div style="width:28px;height:28px;border-radius:8px;background:${c.color};display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">${c.emoji||'🏷️'}</div>
+            <div style="width:28px;height:28px;border-radius:8px;background:${esc(c.color)};display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">${esc(c.emoji||'🏷️')}</div>
             <div style="flex:1;min-width:0">
               <div style="font-size:13px;font-weight:700">${esc(e.category)}</div>
               <div style="font-size:11px;color:var(--sub);margin-top:1px">${fmtDate(e.date)} · ${esc(pName)}${e.memo?' · '+esc(e.memo):''}</div>
@@ -2471,8 +2525,10 @@
     /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
        初期化
        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-    (function init() {
+    (async function init() {
       if (typeof window.FIREBASE_CONFIG === 'undefined') {
+        document.getElementById('bootScreen').classList.add('hidden');
+        document.getElementById('loginScreen').classList.remove('hidden');
         document.getElementById('loginScreen').innerHTML = `
           <div class="login-card" style="text-align:center">
             <div style="font-size:40px;margin-bottom:16px">⚙️</div>
@@ -2486,6 +2542,9 @@
       }
 
       initFirebase();
+      // ログイン状態を端末に保存する設定を、状態の監視を始める前に確実に反映させる
+      try { await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); }
+      catch (e) { console.warn('setPersistence error:', e); }
 
       auth.onAuthStateChanged(async user => {
         if (user) {
@@ -2500,52 +2559,46 @@
     })();
 
     async function onLoginSuccess() {
-      // まずデフォルト値でUIを初期化
+      // まずデフォルト値でUIを初期化（設定は config リスナーが届き次第反映される）
       initDefaultCategories();
-      const today = new Date();
       document.getElementById('inputDate').value        = todayLocal();
-      document.getElementById('headerMonth').textContent = today.toLocaleDateString('ja-JP', {year:'numeric', month:'long'});
+      document.getElementById('headerMonth').textContent = new Date().toLocaleDateString('ja-JP', {year:'numeric', month:'long'});
       prevVals.total = 0;
-
-      // config を先に独立した try で取得し recurringExpenses を確実にセット
-      try {
-        const configSnap = await db.doc(sRef()).get();
-        if (configSnap.exists) {
-          const d = configSnap.data();
-          if (d.categories && typeof d.categories === 'object') {
-            CAT = d.categories;
-            if (!selCategory || !CAT[selCategory]) selCategory = Object.keys(CAT)[0] || '';
-          }
-          if (d.partnerNames) NAMES = { bf: '彼氏', gf: '彼女', ...d.partnerNames };
-          if (Array.isArray(d.recurringExpenses)) recurringExpenses = d.recurringExpenses;
-        }
-      } catch (err) {
-        console.error('config 読み込みエラー:', err);
-      }
-
-      // expenses は別途取得（config 取得失敗が recurringExpenses に影響しないよう分離）
-      try {
-        const expSnap = await db.collection(sRef('expenses')).get();
-        expenses = sortExpenses(expSnap.docs.map(d => ({ id: d.id, ...d.data() })));
-      } catch (_) { /* オフライン時はキャッシュから取得されるので無視 */ }
-
       renderCatGrid();
       renderFilterCatOptions();
       renderFilterPayerOptions();
       applyNames();
       renderRecurringList();
 
-      // 今月より前の日付の支出をアーカイブへ移す（固定費を生成する前に実行）
-      await archivePastMonths();
-
-      // 過去月に未精算が残っていないか確認（持ち越し精算カード用）
-      await checkPrevMonthCarryover();
-
-      // 今月の固定費レコードが未作成なら自動生成（アーカイブ後、かつ recurringExpenses セット後に実行）
-      await createCurrentMonthRecurring();
-
-      // リアルタイムリスナー開始（初回スナップショット受信後に renderHome + hideLoginScreen を実行）
+      // リアルタイムリスナー開始。最初のスナップショットは端末のキャッシュから届くので、すぐホームを出せる
       setupListeners();
+
+      // 時間のかかる処理は、画面を出したあとに裏で進める
+      runStartupTasks();
+    }
+
+    // 起動時の後処理: 過去月のアーカイブ → 今月の固定費の生成 → 前月持ち越しの確認
+    async function runStartupTasks() {
+      const uid = currentUser.uid;
+      const stillSameUser = () => currentUser && currentUser.uid === uid;
+      try {
+        const configSnap = await db.doc(sRef()).get();
+        if (!stillSameUser()) return;
+        const d = configSnap.exists ? configSnap.data() : {};
+        if (Array.isArray(d.recurringExpenses)) recurringExpenses = d.recurringExpenses;
+
+        // 今月より前の日付の支出をアーカイブへ移す（固定費を生成する前に実行）
+        const current = await archivePastMonths();
+        if (!stillSameUser()) return;
+        // アーカイブ処理で最新の一覧を取れたときだけ固定費を生成する（古い一覧で既存レコードを上書きしないため）
+        if (current) await createCurrentMonthRecurring(current);
+        if (!stillSameUser()) return;
+
+        await checkPrevMonthCarryover();
+        if (stillSameUser()) renderHome();
+      } catch (e) {
+        console.warn('startup tasks error:', e);
+      }
     }
   </script>
 
