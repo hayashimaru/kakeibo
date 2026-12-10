@@ -17,7 +17,7 @@
 //   4. firebase-config.js は .gitignore に含まれているので GitHub には上がりません
 //
 // GitHub Pages へのデプロイ時は GitHub Actions Secrets を使って注入してください:
-//   Secrets に FIREBASE_API_KEY, FIREBASE_PROJECT_ID 等を登録し、
+//   Secrets に FIREBASE_API_KEY, FIREBASE_PROJECT_ID 等（一覧は CLAUDE.md の「デプロイ」）を登録し、
 //   .github/workflows/deploy.yml でファイルを生成します。
 // ─────────────────────────────────────────────────────────────────────────────
 window.FIREBASE_CONFIG = {
@@ -26,5 +26,6 @@ window.FIREBASE_CONFIG = {
   projectId:         "YOUR_PROJECT_ID",
   storageBucket:     "YOUR_PROJECT_ID.appspot.com",
   messagingSenderId: "YOUR_SENDER_ID",
-  appId:             "YOUR_APP_ID"
+  appId:             "YOUR_APP_ID",
+  measurementId:     "YOUR_MEASUREMENT_ID"   // 任意（Google Analytics 用。アプリでは使っていない）
 };
